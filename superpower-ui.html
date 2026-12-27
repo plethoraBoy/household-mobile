@@ -1,0 +1,592 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Superpower Health â€” UI Component Library</title>
+<style>
+/* ============ Design Tokens & Surfaces (EXACT VISUAL DNA) ============ */
+:root{
+  /* 1. Surfaces & Neutrals (Ultra-clean clinical light mode) */
+  --bg-canvas:#F3F3F5;
+  --surface-card:#FFFFFF;
+  --surface-muted:#F7F7F9;
+  --surface-hover:#EFEFF2;
+  /* 2. Borders & Hairlines */
+  --border-hairline:rgba(15, 23, 42, 0.06);
+  --border-glass:rgba(255, 255, 255, 0.72);
+  /* 3. Typography & Hierarchy */
+  --font-sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --text-primary:#141416;
+  --text-secondary:#7A7A82;
+  --text-tertiary:#A4A4AC;
+  /* 4. Signature Accent Palette */
+  --accent-lime:#E2FA23;
+  --accent-emerald:#1DA63B;
+  --accent-amber:#F5B86E;
+  --accent-coral:#F26B29;
+  --accent-slate:#C7D4DF;
+  --accent-magenta:#F6337A;
+  --accent-blush:#F8B6C8;
+  /* 5. Geometry (Squircle / Soft-Pill Aesthetic) */
+  --radius-card:26px;
+  --radius-card-sm:20px;
+  --radius-pill:999px;
+  --radius-icon-btn:50%;
+  /* 6. Elevation & Glassmorphism */
+  --shadow-card:0 2px 12px rgba(15, 23, 42, 0.03), 0 1px 2px rgba(15, 23, 42, 0.02);
+  --shadow-glass-pill:
+    0 12px 32px rgba(15, 23, 42, 0.08),
+    inset 0 1px 1px rgba(255, 255, 255, 0.9),
+    inset 0 -1px 2px rgba(255, 160, 80, 0.22);
+}
+
+/* --- Signature Gradient Mesh Recipes --- */
+.surface-score {
+  background:
+    radial-gradient(ellipse 90% 55% at 25% 0%, #F4C08A 0%, transparent 70%),
+    radial-gradient(ellipse 80% 60% at 85% 10%, #E7D29B 0%, transparent 65%),
+    linear-gradient(180deg, #B5D275 0%, #37A843 52%, #1D8C34 100%);
+  color: #FFFFFF;
+}
+.surface-bio-age {
+  background:
+    radial-gradient(circle at 58% 48%, #F47A24 0%, #F2A149 32%, transparent 68%),
+    linear-gradient(125deg, #BDCBD9 0%, #D9CFC7 48%, #E4B7AA 100%);
+  color: #FFFFFF;
+}
+.surface-tracker {
+  background:
+    radial-gradient(circle at 50% 52%, #F62E75 0%, #F56494 34%, #F4B3C7 78%, #F3C4D0 100%);
+  color: #FFFFFF;
+}
+.surface-glass-pill {
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-glass-pill);
+}
+
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg-canvas);
+  color:var(--text-primary);
+  font-family:var(--font-sans);
+  line-height:1.5;
+}
+.wrap{max-width:1024px;margin:0 auto;padding:24px}
+h1{font-size:28px;margin:0 0 4px}
+.subtitle{color:var(--text-secondary);margin:0 0 32px}
+section{margin-bottom:48px}
+h2{font-size:20px;margin:0 0 16px}
+h3{font-size:16px;margin:0 0 8px;font-weight:600}
+
+/* ============ Base card & controls ============ */
+.card{
+  background:var(--surface-card);
+  border:1px solid var(--border-hairline);
+  border-radius:var(--radius-card);
+  padding:20px;
+  box-shadow:var(--shadow-card);
+}
+.btn{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:10px 18px;border-radius:var(--radius-pill);
+  border:1px solid var(--border-hairline);
+  background:var(--surface-card);color:var(--text-primary);
+  font-family:var(--font-sans);font-weight:500;cursor:pointer;
+}
+.btn:hover{background:var(--surface-hover)}
+.btn:focus-visible{outline:2px solid var(--accent-lime);outline-offset:2px}
+.btn:active{transform:scale(0.98)}
+.btn.is-selected{background:var(--text-primary);color:var(--surface-card);border-color:transparent}
+.icon-btn{
+  width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid var(--border-hairline);background:var(--surface-card);
+  color:var(--text-primary);cursor:pointer;border-radius:var(--radius-icon-btn);
+}
+.icon-btn:hover{background:var(--surface-hover)}
+.icon-btn:focus-visible{outline:2px solid var(--accent-lime);outline-offset:2px}
+.icon-btn:active{transform:scale(0.96)}
+.icon-btn.is-active{background:var(--text-primary);color:var(--surface-card);border-color:transparent}
+.icon-btn.is-selected{background:var(--accent-lime);color:var(--text-primary);border-color:transparent}
+
+/* Segmented tabs */
+.seg{
+  display:inline-flex;background:var(--surface-muted);
+  border-radius:var(--radius-pill);padding:4px;gap:4px;
+}
+.seg-btn{
+  padding:8px 16px;border-radius:var(--radius-pill);
+  border:none;background:transparent;color:var(--text-secondary);
+  font-family:var(--font-sans);font-weight:500;cursor:pointer;
+}
+.seg-btn:hover{background:var(--surface-hover)}
+.seg-btn:focus-visible{outline:2px solid var(--accent-lime)}
+.seg-btn.is-selected{background:var(--surface-card);color:var(--text-primary);box-shadow:0 1px 3px rgba(15,23,42,0.12)}
+.seg--underline .seg-btn{border-radius:0}
+.seg--underline .seg-btn.is-selected{box-shadow:inset 0 -2px 0 var(--accent-lime)}
+
+/* Filter sidebar */
+.filter-search{position:relative;margin-bottom:12px}
+.filter-search input{
+  width:100%;padding:10px 36px 10px 14px;
+  border-radius:var(--radius-pill);border:1px solid var(--border-hairline);
+  background:var(--surface-card);color:var(--text-primary);font-family:var(--font-sans);font-size:14px;
+}
+.filter-search input:focus{outline:2px solid var(--accent-lime);outline-offset:1px}
+.filter-clear{
+  position:absolute;right:8px;top:50%;transform:translateY(-50%);
+  width:28px;height:28px;border:none;background:transparent;cursor:pointer;
+  color:var(--text-secondary);font-size:16px;
+}
+.filter-row{
+  display:flex;align-items:center;gap:12px;
+  padding:12px;border-radius:var(--radius-card-sm);cursor:pointer;
+}
+.filter-row:hover{background:var(--surface-hover)}
+.filter-row:focus-visible{outline:2px solid var(--accent-lime);outline-offset:1px}
+.filter-row.is-active{background:var(--surface-hover);box-shadow:inset 0 0 0 1px var(--border-hairline)}
+.filter-row .f-icon{width:24px;height:24px;flex:none}
+.filter-row .f-label{flex:1}
+.filter-status{
+  padding:4px 10px;border-radius:var(--radius-pill);
+  background:var(--surface-muted);border:1px solid var(--border-hairline);
+  font-size:12px;color:var(--text-secondary);white-space:nowrap;
+}
+.filter-empty{padding:16px;text-align:center;color:var(--text-secondary)}
+
+/* KPI strip */
+.kpi-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.kpi{background:var(--surface-card);border:1px solid var(--border-hairline);border-radius:var(--radius-card);padding:16px}
+.kpi .k-label{font-size:13px;color:var(--text-secondary)}
+.kpi .k-value{font-size:24px;font-weight:700;margin:4px 0}
+.badge-total{background:var(--accent-lime);color:var(--text-primary);font-size:11px;font-weight:700;padding:2px 8px;border-radius:var(--radius-pill);margin-left:8px}
+.status-label{font-size:12px;color:var(--text-secondary)}
+
+/* Dot matrix */
+.dotmatrix-svg{display:block}
+
+/* Timeline */
+.timeline-wrap{position:relative;padding:24px 0 8px}
+.timeline-axis{
+  display:flex;align-items:center;gap:0;overflow-x:auto;
+}
+.tl-month{font-size:12px;color:var(--text-secondary);padding:0 8px;white-space:nowrap}
+.tl-dot{width:12px;height:12px;border-radius:50%;flex:none}
+.tl-tick{width:1px;height:16px;background:var(--border-hairline);flex:none}
+.tl-pill{
+  position:absolute;top:0;right:0;
+  background:rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border:1px solid var(--border-glass);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-glass-pill);
+  padding:8px 14px;font-size:12px;pointer-events:none;
+}
+.tl-pill::before,.tl-pill::after{
+  content:"";position:absolute;top:50%;width:6px;height:6px;
+  background:var(--accent-lime);border-radius:50%;
+  transform:translateY(-50%);
+}
+.tl-pill::before{left:-4px}
+.tl-pill::after{right:-4px}
+
+/* Hero cards â€” apply the signature gradient meshes */
+.hero-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.hero-card{border-radius:var(--radius-card);padding:20px;position:relative;overflow:hidden}
+.hero-card h3{margin:0 0 8px;font-size:18px}
+.hero-card .hero-dots{margin:8px 0}
+.hero-bars{display:flex;align-items:flex-end;gap:4px;height:32px;margin-top:12px}
+.hero-bars div{flex:1;background:rgba(255,255,255,0.85);border-radius:2px 2px 0 0}
+.hero-bars div:nth-child(odd){background:rgba(15,23,42,0.35)}
+.hero-track{position:absolute;inset:0;pointer-events:none}
+
+/* Pending status card */
+.pending{position:relative}
+.pending .progress{height:8px;background:var(--surface-muted);border-radius:var(--radius-pill);overflow:hidden}
+.pending .progress>div{height:100%;background:var(--accent-lime)}
+.vial{
+  width:44px;height:60px;border:2px solid var(--text-primary);border-radius:10px 10px 18px 18px;
+  position:relative;flex:none;
+}
+.vial::before{
+  content:"";position:absolute;top:-8px;left:50%;transform:translateX(-50%);
+  width:16px;height:8px;background:var(--accent-coral);
+  border-radius:4px;
+}
+.range-readout{font-weight:600}
+
+/* Action / upload cards */
+.action-card .card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.plus-btn{
+  width:36px;height:36px;border-radius:50%;border:none;background:var(--accent-lime);
+  color:var(--text-primary);font-size:20px;cursor:pointer;
+}
+.doc-preview{position:relative;height:120px;margin-bottom:12px}
+.doc-card{
+  position:absolute;inset:0;background:var(--surface-muted);border:1px solid var(--border-hairline);
+  border-radius:var(--radius-card-sm);padding:12px;
+}
+.doc-card.doc-1{transform:rotate(-2deg);opacity:0.9;z-index:1}
+.doc-card.doc-2{transform:rotate(1.5deg);opacity:1;z-index:2}
+.action-card .card-footer{font-size:12px;color:var(--text-secondary)}
+
+/* Biomarker cards */
+.bio-card{display:flex;gap:16px;align-items:center}
+.bio-icon{
+  width:48px;height:48px;flex:none;border-radius:var(--radius-card-sm);background:var(--surface-muted);
+  display:flex;align-items:center;justify-content:center;
+}
+.bio-reading{font-size:20px;font-weight:700}
+.bio-unit{font-size:12px;color:var(--text-secondary)}
+.viz-barcode{display:flex;align-items:flex-end;gap:2px;height:24px}
+.viz-barcode i{width:4px;background:var(--text-primary);border-radius:1px}
+.viz-spark svg{width:100%;height:32px}
+.viz-wave{display:flex;gap:2px;height:24px;flex-wrap:wrap}
+.viz-wave i{width:4px;background:var(--accent-lime);border-radius:1px}
+
+/* Supplement / commerce cards */
+.sup-card{text-align:center;position:relative}
+.sup-badge{
+  position:absolute;top:12px;right:12px;
+  font-size:11px;font-weight:700;padding:4px 10px;border-radius:var(--radius-pill);
+  background:var(--accent-lime);color:var(--text-primary);
+}
+.sup-orb{
+  width:72px;height:72px;margin:8px auto;border-radius:50%;
+  background:linear-gradient(135deg,var(--accent-slate),var(--accent-blush));
+  display:flex;align-items:center;justify-content:center;
+}
+.sup-title{font-size:16px;font-weight:600;margin:8px 0 4px}
+.sup-price{font-size:20px;font-weight:700}
+
+/* Promo callout card */
+.promo{display:flex;align-items:center;gap:16px;position:relative}
+.promo .promo-badge{background:var(--accent-lime);color:var(--text-primary);font-size:11px;font-weight:700;padding:4px 10px;border-radius:var(--radius-pill)}
+.promo .promo-duration{font-size:12px;color:var(--text-secondary)}
+.promo .promo-cta{
+  margin-left:auto;padding:10px 20px;border-radius:var(--radius-pill);
+  background:var(--text-primary);color:var(--surface-card);border:none;cursor:pointer;font-family:var(--font-sans);font-weight:500;
+}
+.promo .promo-cta:hover{background:var(--surface-hover)}
+.promo .promo-cta:focus-visible{outline:2px solid var(--accent-lime)}
+.promo .promo-cta:active{transform:scale(0.98)}
+.promo .promo-close{
+  position:absolute;top:8px;right:8px;width:28px;height:28px;border:none;background:transparent;
+  cursor:pointer;color:var(--text-secondary);font-size:16px;
+}
+.is-dismissed{opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Superpower Health â€” UI Component Library</h1>
+<p class="subtitle">Design tokens, dot-matrix numerals, and the required components.</p>
+
+<!-- ============ 1. Segmented Tabs & Utility Icon Buttons ============ -->
+<section id="s1">
+<h2>1. Segmented Tabs &amp; Utility Icon Buttons</h2>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+  <div class="card">
+    <h3>Pill switcher</h3>
+    <div class="seg">
+      <button class="seg-btn">Data</button>
+      <button class="seg-btn is-selected">Records</button>
+    </div>
+    <div style="display:flex;gap:12px;margin-top:16px">
+      <button class="icon-btn" title="Cart">SVG</button>
+      <button class="icon-btn" title="Profile">SVG</button>
+      <button class="icon-btn" title="Dismiss">Ã—</button>
+      <button class="icon-btn" title="Add">+</button>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Underline switcher</h3>
+    <div class="seg seg--underline">
+      <button class="seg-btn">Overview</button>
+      <button class="seg-btn is-selected">Details</button>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ============ 2. Filter Sidebar List ============ -->
+<section id="s2">
+<h2>2. Filter Sidebar List</h2>
+<div class="card" style="max-width:420px">
+  <div class="filter-search">
+    <input type="text" placeholder="Filterâ€¦" id="filterInput" />
+    <button class="filter-clear" id="filterClear">Ã—</button>
+  </div>
+  <div id="filterRows">
+    <div class="filter-row"><span class="f-icon">SVG</span><span class="f-label">Sleep</span><span class="filter-status">25 yrs</span></div>
+    <div class="filter-row"><span class="f-icon">SVG</span><span class="f-label">Steps</span><span class="filter-status">72/100</span></div>
+    <div class="filter-row"><span class="f-icon">SVG</span><span class="f-label">Heart Rate</span><span class="filter-status">Balanced</span></div>
+    <div class="filter-row"><span class="f-icon">SVG</span><span class="f-label">HRV</span><span class="filter-status">78/100</span></div>
+    <div class="filter-row"><span class="f-icon">SVG</span><span class="f-label">Blood Pressure</span><span class="filter-status">Normal</span></div>
+  </div>
+  <div class="filter-empty" id="filterEmpty" style="display:none">No results</div>
+</div>
+</section>
+
+<!-- ============ 3. KPI Summary Strip & Dot-Matrix Stat ============ -->
+<section id="s3">
+<h2>3. KPI Summary Strip &amp; Dot-Matrix Stat</h2>
+<div class="kpi-strip">
+  <div class="kpi"><div class="k-label">Sleep</div><div class="k-value">7h 30m <span class="badge-total">Total</span></div><div class="status-label">Optimal</div></div>
+  <div class="kpi"><div class="k-label">Steps</div><div class="k-value">8,420</div><div class="status-label">In range</div></div>
+  <div class="kpi"><div class="k-label">Heart Rate</div><div class="k-value">72 bpm</div><div class="status-label">Out of range</div></div>
+</div>
+<div class="card" style="margin-top:16px;max-width:420px">
+  <h3>Dot-Matrix Stat</h3>
+  <div class="dotmatrix" data-number="106"></div>
+  <div class="dotmatrix" data-number="80"></div>
+  <div class="dotmatrix" data-number="21"></div>
+  <div class="dotmatrix" data-number="5"></div>
+  <div class="dotmatrix" data-number="70"></div>
+  <div class="dotmatrix" data-number="25"></div>
+  <div class="dotmatrix" data-number="103"></div>
+  <div class="dotmatrix" data-number="43"></div>
+  <div class="dotmatrix" data-number="42"></div>
+</div>
+</section>
+
+<!-- ============ 4. Timeline Scrubber + Frosted Glass Callout Pill ============ -->
+<section id="s4">
+<h2>4. Timeline Scrubber + Frosted Glass Callout Pill</h2>
+<div class="timeline-wrap">
+  <div class="tl-pill surface-glass-pill">Health Improving / +3.2 last 30 days</div>
+  <div class="timeline-axis">
+    <span class="tl-month">Jan</span><span class="tl-tick"></span><span class="tl-dot" style="background:var(--accent-lime)"></span>
+    <span class="tl-month">Feb</span><span class="tl-tick"></span><span class="tl-dot" style="background:var(--accent-lime)"></span>
+    <span class="tl-month">Mar</span><span class="tl-tick"></span><span class="tl-dot" style="background:var(--accent-lime)"></span>
+    <span class="tl-month">Apr</span><span class="tl-tick"></span><span class="tl-dot" style="background:var(--accent-lime)"></span>
+    <span class="tl-month">May</span><span class="tl-tick"></span><span class="tl-dot" style="background:var(--accent-lime)"></span>
+  </div>
+</div>
+</section>
+
+<!-- ============ 5. Gradient Hero Metric Cards ============ -->
+<section id="s5">
+<h2>5. Gradient Hero Metric Cards</h2>
+<div class="hero-grid">
+  <div class="hero-card surface-score">
+    <h3>Heart Rate</h3>
+    <div class="hero-dots"><div class="dotmatrix" data-number="106"></div></div>
+    <div class="status-label">Optimal</div>
+    <div class="hero-bars"><div style="height:30%"></div><div style="height:60%"></div><div style="height:45%"></div><div style="height:80%"></div><div style="height:55%"></div></div>
+  </div>
+  <div class="hero-card surface-bio-age">
+    <h3>Steps</h3>
+    <div class="hero-dots"><div class="dotmatrix" data-number="80"></div></div>
+    <div class="status-label">+12% vs last month</div>
+    <div class="hero-bars"><div style="height:20%"></div><div style="height:50%"></div><div style="height:35%"></div><div style="height:70%"></div><div style="height:40%"></div></div>
+  </div>
+  <div class="hero-card surface-tracker">
+    <h3>Recovery</h3>
+    <svg class="hero-track" width="100%" height="100%" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="1"/><circle cx="50" cy="50" r="25" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1"/><circle cx="50" cy="50" r="10" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="1"/></svg>
+    <div class="status-label">Tracking</div>
+  </div>
+</div>
+</section>
+
+<!-- ============ 6. Pending Status Card ============ -->
+<section id="s6">
+<h2>6. Pending Status Card</h2>
+<div class="card pending" style="max-width:420px">
+  <button class="promo-close" id="pendingClose">Ã—</button>
+  <h3>Pending Status</h3>
+  <div class="range-readout">7-10 Days</div>
+  <div class="progress"><div style="width:65%"></div></div>
+  <div style="display:flex;align-items:center;gap:12px;margin-top:12px">
+    <div class="vial"></div>
+    <div>Specimen collected. Results in 7-10 days.</div>
+  </div>
+</div>
+</section>
+
+<!-- ============ 7. Action / Upload Cards ============ -->
+<section id="s7">
+<h2>7. Action / Upload Cards</h2>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+  <div class="card action-card">
+    <div class="card-header">
+      <h3>Upload Report</h3>
+      <button class="plus-btn">+</button>
+    </div>
+    <div class="doc-preview">
+      <div class="doc-card doc-1"><div style="height:60%"></div></div>
+      <div class="doc-card doc-2"><div style="height:70%"></div></div>
+    </div>
+    <div class="card-footer">Existing Records / 2 files</div>
+  </div>
+  <div class="card action-card">
+    <div class="card-header">
+      <h3>Scan Document</h3>
+      <button class="plus-btn">+</button>
+    </div>
+    <div class="doc-preview">
+      <div class="doc-card doc-1"><div style="height:40%"></div></div>
+      <div class="doc-card doc-2"><div style="height:55%"></div></div>
+    </div>
+    <div class="card-footer">Existing Records / 1 file</div>
+  </div>
+</div>
+</section>
+
+<!-- ============ 8. Biomarker Cards ============ -->
+<section id="s8">
+<h2>8. Biomarker Cards</h2>
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px">
+  <div class="card bio-card">
+    <div class="bio-icon">SVG</div>
+    <div>
+      <div class="f-label">Sleep</div>
+      <div class="bio-reading"><span class="dotmatrix" data-number="21"></span> min</div>
+      <div class="viz-barcode"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+  </div>
+  <div class="card bio-card">
+    <div class="bio-icon">SVG</div>
+    <div>
+      <div class="f-label">Steps</div>
+      <div class="bio-reading"><span class="dotmatrix" data-number="5"></span> km</div>
+      <div class="viz-spark"><svg viewBox="0 0 100 32" preserveAspectRatio="none"><polyline points="0,20 20,15 40,18 60,10 80,14 100,8" fill="none" stroke="#141416" stroke-width="2"/></svg></div>
+    </div>
+  </div>
+  <div class="card bio-card">
+    <div class="bio-icon">SVG</div>
+    <div>
+      <div class="f-label">Heart Rate</div>
+      <div class="bio-reading"><span class="dotmatrix" data-number="70"></span> bpm</div>
+      <div class="viz-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ============ 9. Supplement / Commerce Cards ============ -->
+<section id="s9">
+<h2>9. Supplement / Commerce Cards</h2>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+  <div class="card sup-card">
+    <span class="sup-badge">Best Seller</span>
+    <div class="sup-orb">SVG</div>
+    <div class="sup-title">Vitamin D3</div>
+    <div class="sup-price">INR 999</div>
+  </div>
+  <div class="card sup-card">
+    <span class="sup-badge">Fair Price</span>
+    <div class="sup-orb">SVG</div>
+    <div class="sup-title">Omega-3</div>
+    <div class="sup-price">INR 499</div>
+  </div>
+</div>
+</section>
+
+<!-- ============ 10. Promo Callout Card ============ -->
+<section id="s10">
+<h2>10. Promo Callout Card</h2>
+<div class="card promo" style="max-width:480px">
+  <button class="promo-close" id="promoClose1">Ã—</button>
+  <div class="promo-badge">Go Pro</div>
+  <div>
+    <div style="font-weight:600">Unlock full health insights</div>
+    <div class="promo-duration">7 days left</div>
+  </div>
+  <button class="promo-cta">Try it</button>
+</div>
+</section>
+</div>
+
+<script>
+/* ============ Dot-matrix numeral renderer ============ */
+const DIGITS = {
+  '0': ["01110","10001","10001","10001","10001","10001","01110"],
+  '1': ["00100","01100","00100","00100","00100","00100","01110"],
+  '2': ["11111","00001","00001","00110","01000","10000","11111"],
+  '3': ["11111","00001","00001","00111","00001","00001","11111"],
+  '4': ["00001","00101","01101","10101","11111","00001","00001"],
+  '5': ["11111","10000","11110","00001","00001","10001","01110"],
+  '6': ["01110","10001","10000","11110","10001","10001","01110"],
+  '7': ["11111","00001","00010","00100","01000","01000","01000"],
+  '8': ["01110","10001","10001","01110","10001","10001","01110"],
+  '9': ["01110","10001","10001","01111","00001","00001","01110"]
+};
+function renderDotMatrix(el){
+  const num = el.dataset.number || '0';
+  const digits = num.split('');
+  const cell = 14, gap = 4, pad = 4;
+  const w = digits.length*5*cell + (digits.length-1)*gap + pad*2;
+  const h = 7*cell + pad*2;
+  let circles = '';
+  digits.forEach((d, di) => {
+    const pat = DIGITS[d] || DIGITS['0'];
+    for (let r=0;r<7;r++){
+      for (let c=0;c<5;c++){
+        if (pat[r][c]==='1'){
+          const x = pad + di*(5*cell+gap) + c*cell + cell/2;
+          const y = pad + r*cell + cell/2;
+          circles += `<circle cx="${x}" cy="${y}" r="${cell*0.28}" fill="currentColor"/>`;
+        }
+      }
+    }
+  });
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" class="dotmatrix-svg" style="color:#141416">${circles}</svg>`;
+  el.innerHTML = svg;
+}
+document.querySelectorAll('.dotmatrix').forEach(el => renderDotMatrix(el));
+
+/* ============ State interactions ============ */
+document.querySelectorAll('.seg-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('is-selected'));
+    btn.classList.add('is-selected');
+  });
+});
+document.querySelectorAll('.icon-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.icon-btn').forEach(b => b.classList.remove('is-active','is-selected'));
+    btn.classList.add('is-selected');
+  });
+});
+document.querySelectorAll('.filter-row').forEach(row => {
+  row.addEventListener('click', () => {
+    document.querySelectorAll('.filter-row').forEach(r => r.classList.remove('is-active'));
+    row.classList.add('is-active');
+  });
+});
+const filterInput = document.getElementById('filterInput');
+const filterClear = document.getElementById('filterClear');
+const filterRows = document.querySelectorAll('.filter-row');
+const filterEmpty = document.getElementById('filterEmpty');
+filterInput.addEventListener('input', () => {
+  const q = filterInput.value.trim().toLowerCase();
+  let any = false;
+  filterRows.forEach(row => {
+    const label = row.textContent.toLowerCase();
+    if (label.includes(q)) { row.style.display=''; any = true; }
+    else { row.style.display='none'; }
+  });
+  filterEmpty.style.display = any ? 'none' : 'block';
+});
+filterClear.addEventListener('click', () => { filterInput.value=''; filterInput.dispatchEvent(new Event('input')); });
+document.querySelectorAll('.kpi').forEach(kpi => {
+  kpi.addEventListener('click', () => kpi.classList.toggle('is-selected'));
+});
+document.getElementById('pendingClose').addEventListener('click', () => {
+  document.getElementById('pendingClose').closest('.pending').classList.add('is-dismissed');
+});
+document.getElementById('promoClose1').addEventListener('click', () => {
+  document.getElementById('promoClose1').closest('.promo').classList.add('is-dismissed');
+});
+</script>
+</body>
+</html>
+
+
