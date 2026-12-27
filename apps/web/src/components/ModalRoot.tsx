@@ -1,0 +1,281 @@
+﻿"use client";
+
+import { useEffect, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { db, DEFAULT_HOUSEHOLD_ID, getMeta, setMeta, SESSION_KEY } from "@/lib/db";
+import { useAppStore, type ModuleId } from "@/store/useAppStore";
+import { createEvent, updateEvent, deleteEvent, createChore, createShoppingItem, createNote, createTransaction, createBill, createTrip, savePreferences, getPreferences, resetDemoData } from "@/lib/services";
+import { exportBackup, importBackup } from "@/lib/backup";
+import { simulateSync } from "@/lib/sync";
+import { X } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+export function ModalRoot() {
+  const { modal, closeModal, prefs, setPrefs } = useAppStore();
+  if (modal.type === "none") return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-[#1a1a1d]/20 backdrop-blur-[2px]" onClick={closeModal} />
+      <div className="relative w-full max-w-xl card p-6 shadow-float max-h-[90vh] overflow-auto bg-[var(--surface-solid)]">
+        <button className="absolute top-4 right-4 btn btn-ghost btn-sm !px-2" onClick={closeModal} aria-label="Close"><X size={18}/></button>
+        {modal.type === "event" && <EventModal />}
+        {modal.type === "chore" && <ChoreModal />}
+        {modal.type === "shopping" && <ShoppingModal />}
+        {modal.type === "note" && <NoteModal />}
+        {modal.type === "transaction" && <TransactionModal />}
+        {modal.type === "bill" && <BillModal />}
+        {modal.type === "trip" && <TripModal />}
+        {modal.type === "settings" && <SettingsModal />}
+        {modal.type === "customTab" && <CustomTabModal />}
+        {modal.type === "invite" && <InviteModal />}
+        {modal.type === "backup" && <BackupModal />}
+      </div>
+    </div>
+  );
+}
+
+function Label({ children }: { children: React.ReactNode }) { return <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">{children}</label>; }
+
+function EventModal() {
+  const { modal, closeModal } = useAppStore() as any;
+  const members = useLiveQuery(() => db.members.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const existing = useLiveQuery(() => modal.id ? db.events.get(modal.id) : undefined, [modal.id]);
+  const [title, setTitle] = useState(""); const [date, setDate] = useState(modal.defaultDate || new Date().toISOString().slice(0,10));
+  const [startTime, setStartTime] = useState("09:00"); const [endTime, setEndTime] = useState("10:00");
+  const [location, setLocation] = useState(""); const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
+  useEffect(() => { if (existing) { setTitle(existing.title); const s=new Date(existing.start); const e=new Date(existing.end); setDate(s.toISOString().slice(0,10)); setStartTime(s.toTimeString().slice(0,5)); setEndTime(e.toTimeString().slice(0,5)); setLocation(existing.location||""); setAssigneeIds(existing.assigneeIds||[]); } }, [existing]);
+  async function save(e: React.FormEvent) {
+    e.preventDefault(); if(!title.trim()) return;
+    const start = new Date(`${date}T${startTime}:00`).toISOString();
+    const end = new Date(`${date}T${endTime}:00`).toISOString();
+    if (existing) await updateEvent(existing.id, { title: title.trim(), start, end, location, assigneeIds });
+    else await createEvent({ title: title.trim(), start, end, location, assigneeIds });
+    closeModal();
+  }
+  async function remove() { if (existing) { await deleteEvent(existing.id); closeModal(); } }
+  return (
+    <form onSubmit={save} className="space-y-4">
+      <h2 className="text-2xl font-semibold pr-8 display-serif">{existing?"Edit event":"Add event"}</h2>
+      <div><Label>Title</Label><input className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Event title" autoFocus /></div>
+      <div className="grid grid-cols-3 gap-3">
+        <div><Label>Date</Label><input className="input" type="date" value={date} onChange={e=>setDate(e.target.value)} /></div>
+        <div><Label>Start</Label><input className="input" type="time" value={startTime} onChange={e=>setStartTime(e.target.value)} /></div>
+        <div><Label>End</Label><input className="input" type="time" value={endTime} onChange={e=>setEndTime(e.target.value)} /></div>
+      </div>
+      <div><Label>Location</Label><input className="input" value={location} onChange={e=>setLocation(e.target.value)} placeholder="Optional" /></div>
+      <div><Label>Assign to</Label><div className="flex flex-wrap gap-2">{members.map(m => { const sel=assigneeIds.includes(m.id); return <button type="button" key={m.id} onClick={()=>setAssigneeIds(sel?assigneeIds.filter(x=>x!==m.id):[...assigneeIds,m.id])} className={cn("px-3 py-2 rounded-full text-sm border", sel?"bg-[#1A1A1D] text-white border-[#1A1A1D]":"bg-white/60 border-[var(--line)]")}>{m.name}</button>; })}</div></div>
+      <div className="flex items-center gap-2 pt-2"><button className="btn btn-primary" type="submit">{existing?"Save changes":"Create event"}</button>{existing && <button type="button" className="btn btn-ghost text-red-600" onClick={remove}>Delete</button>}<button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+    </form>
+  );
+}
+
+function ChoreModal() {
+  const { closeModal } = useAppStore();
+  const members = useLiveQuery(() => db.members.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const [title, setTitle] = useState(""); const [dueDate, setDueDate] = useState(""); const [assigneeIds, setAssigneeIds] = useState<string[]>([]); const [priority, setPriority] = useState<"low"|"medium"|"high">("medium");
+  async function save(e: React.FormEvent){ e.preventDefault(); if(!title.trim()) return; await createChore({ title:title.trim(), dueDate:dueDate||null, assigneeIds, priority }); closeModal(); }
+  return (<form onSubmit={save} className="space-y-4">
+    <h2 className="text-2xl font-semibold pr-8 display-serif">Add chore</h2>
+    <div><Label>Title</Label><input className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="What needs doing?" autoFocus /></div>
+    <div className="grid grid-cols-2 gap-3"><div><Label>Due date</Label><input className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} /></div><div><Label>Priority</Label><select className="input" value={priority} onChange={e=>setPriority(e.target.value as any)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div></div>
+    <div><Label>Assign to</Label><div className="flex flex-wrap gap-2">{members.map(m => { const sel=assigneeIds.includes(m.id); return <button type="button" key={m.id} onClick={()=>setAssigneeIds(sel?assigneeIds.filter(x=>x!==m.id):[...assigneeIds,m.id])} className={cn("px-3 py-2 rounded-full text-sm border", sel?"bg-[#1A1A1D] text-white border-[#1A1A1D]":"bg-white/60 border-[var(--line)]")}>{m.name}</button>; })}</div></div>
+    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Add chore</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+  </form>);
+}
+
+function ShoppingModal() {
+  const { closeModal } = useAppStore();
+  const [name, setName] = useState(""); const [category, setCategory] = useState("Groceries"); const [quantity, setQuantity] = useState("");
+  async function save(e: React.FormEvent){ e.preventDefault(); if(!name.trim()) return; await createShoppingItem({ name:name.trim(), category, quantity:quantity||undefined }); closeModal(); }
+  return (<form onSubmit={save} className="space-y-4">
+    <h2 className="text-2xl font-semibold pr-8 display-serif">Add shopping item</h2>
+    <div><Label>Item</Label><input className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Milk" autoFocus /></div>
+    <div className="grid grid-cols-2 gap-3"><div><Label>Quantity</Label><input className="input" value={quantity} onChange={e=>setQuantity(e.target.value)} placeholder="2" /></div><div><Label>Category</Label><select className="input" value={category} onChange={e=>setCategory(e.target.value)}>{["Groceries","Produce","Dairy","Bakery","Household","Personal care","Other"].map(c=><option key={c}>{c}</option>)}</select></div></div>
+    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Add item</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+  </form>);
+}
+
+function NoteModal() {
+  const { closeModal } = useAppStore();
+  const [title, setTitle] = useState(""); const [body, setBody] = useState("");
+  async function save(e: React.FormEvent){ e.preventDefault(); if(!title.trim()) return; await createNote({ title:title.trim(), body, pinned:false }); closeModal(); }
+  return (<form onSubmit={save} className="space-y-4">
+    <h2 className="text-2xl font-semibold pr-8 display-serif">New note</h2>
+    <div><Label>Title</Label><input className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Note title" autoFocus /></div>
+    <div><Label>Body</Label><textarea className="input min-h-[160px]" value={body} onChange={e=>setBody(e.target.value)} placeholder="Write something..." /></div>
+    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Save note</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+  </form>);
+}
+
+function TransactionModal() {
+  const { closeModal } = useAppStore();
+  const household = useLiveQuery(() => db.households.get(DEFAULT_HOUSEHOLD_ID), []);
+  const [type, setType] = useState<"expense"|"income">("expense"); const [amount, setAmount] = useState(""); const [category, setCategory] = useState("Groceries"); const [description, setDescription] = useState(""); const [date, setDate] = useState(new Date().toISOString().slice(0,10));
+  async function save(e: React.FormEvent){ e.preventDefault(); const minor = Math.round(parseFloat(amount||"0")*100); if(!minor||!description.trim()) return; await createTransaction({ type, amountMinor:minor, currency: household?.currency||"INR", category, description:description.trim(), date }); closeModal(); }
+  return (<form onSubmit={save} className="space-y-4">
+    <h2 className="text-2xl font-semibold pr-8 display-serif">Log transaction</h2>
+    <div className="flex gap-2">{(["expense","income"] as const).map(t => <button type="button" key={t} onClick={()=>setType(t)} className={cn("px-4 py-2 rounded-full text-sm font-semibold border", type===t?"bg-[#1A1A1D] text-white border-[#1A1A1D]":"bg-white/60 border-[var(--line)]")}>{t}</button>)}</div>
+    <div className="grid grid-cols-2 gap-3"><div><Label>Amount</Label><input className="input" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} /></div><div><Label>Date</Label><input className="input" type="date" value={date} onChange={e=>setDate(e.target.value)} /></div></div>
+    <div><Label>Category</Label><select className="input" value={category} onChange={e=>setCategory(e.target.value)}>{["Groceries","Dining","Transport","Bills","Household","Shopping","Health","Entertainment","Subscriptions","Salary","Other"].map(c=><option key={c}>{c}</option>)}</select></div>
+    <div><Label>Description</Label><input className="input" value={description} onChange={e=>setDescription(e.target.value)} placeholder="What was this for?" /></div>
+    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Save</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+  </form>);
+}
+
+function BillModal() {
+  const { closeModal } = useAppStore();
+  const household = useLiveQuery(() => db.households.get(DEFAULT_HOUSEHOLD_ID), []);
+  const [name, setName] = useState(""); const [amount, setAmount] = useState(""); const [dueDate, setDueDate] = useState(""); const [provider, setProvider] = useState("");
+  async function save(e: React.FormEvent){ e.preventDefault(); const minor=Math.round(parseFloat(amount||"0")*100); if(!name.trim()||!minor||!dueDate) return; await createBill({ name:name.trim(), amountMinor:minor, currency:household?.currency||"INR", dueDate, provider:provider||undefined }); closeModal(); }
+  return (<form onSubmit={save} className="space-y-4">
+    <h2 className="text-2xl font-semibold pr-8 display-serif">Add bill</h2>
+    <div><Label>Name</Label><input className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Electricity" autoFocus /></div>
+    <div className="grid grid-cols-2 gap-3"><div><Label>Amount</Label><input className="input" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} /></div><div><Label>Due date</Label><input className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} /></div></div>
+    <div><Label>Provider</Label><input className="input" value={provider} onChange={e=>setProvider(e.target.value)} placeholder="Optional" /></div>
+    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Add bill</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+  </form>);
+}
+
+function TripModal() {
+  const { closeModal } = useAppStore();
+  const [name, setName] = useState(""); const [destination, setDestination] = useState(""); const [startDate, setStartDate] = useState(""); const [endDate, setEndDate] = useState("");
+  async function save(e: React.FormEvent){ e.preventDefault(); if(!name.trim()||!destination.trim()||!startDate||!endDate) return; await createTrip({ name:name.trim(), destination:destination.trim(), startDate, endDate, travelerIds:[], notes:"", itinerary:[] }); closeModal(); }
+  return (<form onSubmit={save} className="space-y-4">
+    <h2 className="text-2xl font-semibold pr-8 display-serif">Plan a trip</h2>
+    <div><Label>Name</Label><input className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="Trip name" autoFocus /></div>
+    <div><Label>Destination</Label><input className="input" value={destination} onChange={e=>setDestination(e.target.value)} placeholder="Where to?" /></div>
+    <div className="grid grid-cols-2 gap-3"><div><Label>Start</Label><input className="input" type="date" value={startDate} onChange={e=>setStartDate(e.target.value)} /></div><div><Label>End</Label><input className="input" type="date" value={endDate} onChange={e=>setEndDate(e.target.value)} /></div></div>
+    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Create trip</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+  </form>);
+}
+
+function CustomTabModal() {
+  const { prefs, setPrefs, closeModal, setActiveModule, setActiveView } = useAppStore();
+  const options: { id: ModuleId; label: string }[] = [
+    {id:"money",label:"Money"},{id:"bills",label:"Bills"},{id:"budgets",label:"Budgets"},{id:"plan",label:"Plan (Savings)"},{id:"activity",label:"Activity"},{id:"calendar",label:"Calendar"},
+    {id:"chores",label:"Chores"},{id:"shopping",label:"Shopping"},{id:"notes",label:"Notes"},{id:"recipes",label:"Recipes"},{id:"trips",label:"Trips"},{id:"tickets",label:"Tickets"},{id:"packages",label:"Packages"},{id:"none",label:"None"},
+  ];
+  function pick(id: ModuleId) {
+    setPrefs({ ...prefs, customNav: id as any });
+    savePreferences({ customNav: id as any });
+    setActiveModule(id);
+    if (id === "calendar") setActiveView("calendar"); else if (id !== "none") setActiveView("custom");
+    closeModal();
+  }
+  return (<div className="space-y-4">
+    <h2 className="text-2xl font-semibold pr-8 display-serif">Custom tab</h2>
+    <p className="text-sm text-[var(--muted)]">Pick what the 4th tab opens. You can change this anytime (right-click or long-press the tab).</p>
+    <div className="grid grid-cols-2 gap-2">
+      {options.map(o => (<button key={o.id} onClick={()=>pick(o.id)} className={cn("p-3 rounded-2xl border text-left text-sm font-medium", prefs.customNav===o.id?"bg-[#1A1A1D] text-white border-[#1A1A1D]":"bg-white/60 border-[var(--line)] hover:bg-white")}>{o.label}</button>))}
+    </div>
+  </div>);
+}
+
+function SettingsModal() {
+  const { prefs, setPrefs, closeModal, openModal, setActiveView } = useAppStore();
+  const household = useLiveQuery(() => db.households.get(DEFAULT_HOUSEHOLD_ID), []);
+  const [name, setName] = useState("");
+  useEffect(()=>{ if(household) setName(household.name); }, [household]);
+  async function saveHousehold() {
+    if (!household) return;
+    const { updateHousehold } = await import("@/lib/services");
+    await updateHousehold(household.id, { name: name.trim() || household.name });
+  }
+  async function doReset() {
+    if (!confirm("Reset the demo household? This clears local demo data and reseeds Maple Street. This does NOT touch any real household you may have created.")) return;
+    await resetDemoData();
+    window.location.reload();
+  }
+  async function signOutLocal() {
+    await setMeta(SESSION_KEY, { signedIn: false, localMode: true, memberId: "m_you", householdId: DEFAULT_HOUSEHOLD_ID });
+    closeModal();
+    alert("Signed out of cloud session (local mode remains available). Google sign-in can be configured in .env.");
+  }
+  return (<div className="space-y-5">
+    <h2 className="text-2xl font-semibold pr-8 display-serif">Settings</h2>
+    <div className="space-y-3">
+      <div><Label>Household name</Label><div className="flex gap-2"><input className="input" value={name} onChange={e=>setName(e.target.value)} /><button className="btn btn-secondary" onClick={saveHousehold}>Save</button></div></div>
+      <div className="flex items-center justify-between gap-4 py-2 border-t border-[var(--line)]">
+        <div><p className="font-medium text-sm">Theme</p><p className="text-xs text-[var(--muted)]">Light, dark, or follow system.</p></div>
+        <select className="input !w-auto" value={prefs.theme} onChange={e=>{ const theme=e.target.value as any; setPrefs({...prefs, theme}); savePreferences({theme}); }}>
+          <option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option>
+        </select>
+      </div>
+      <div className="flex items-center justify-between gap-4 py-2 border-t border-[var(--line)]">
+        <div><p className="font-medium text-sm">Privacy mode</p><p className="text-xs text-[var(--muted)]">Hide balances and sensitive amounts on screen.</p></div>
+        <button className={cn("px-4 py-2 rounded-full text-sm font-semibold border", prefs.privacyMode?"bg-[#1A1A1D] text-white border-[#1A1A1D]":"bg-white/60 border-[var(--line)]")} onClick={()=>{ const v=!prefs.privacyMode; setPrefs({...prefs, privacyMode:v}); savePreferences({privacyMode:v}); }}>{prefs.privacyMode?"On":"Off"}</button>
+      </div>
+      <div className="flex items-center justify-between gap-4 py-2 border-t border-[var(--line)]">
+        <div><p className="font-medium text-sm">Notifications</p><p className="text-xs text-[var(--muted)]">Reminders for events, chores, and bills.</p></div>
+        <button className={cn("px-4 py-2 rounded-full text-sm font-semibold border", prefs.notifications?"bg-[#1A1A1D] text-white border-[#1A1A1D]":"bg-white/60 border-[var(--line)]")} onClick={()=>{ const v=!prefs.notifications; setPrefs({...prefs, notifications:v}); savePreferences({notifications:v}); }}>{prefs.notifications?"On":"Off"}</button>
+      </div>
+    </div>
+    <div className="border-t border-[var(--line)] pt-4 space-y-2">
+      <p className="text-sm font-semibold">Account & data</p>
+      <div className="flex flex-wrap gap-2">
+        <button className="btn btn-secondary btn-sm" onClick={()=>{ closeModal(); openModal({type:"backup"}); }}>Backup & restore</button>
+        <button className="btn btn-secondary btn-sm" onClick={()=>{ closeModal(); setActiveView("board"); }}>Open Board mode</button>
+        <button className="btn btn-secondary btn-sm" onClick={async()=>{ await simulateSync(DEFAULT_HOUSEHOLD_ID); alert("Sync complete (local-first). Configure NEXT_PUBLIC_API_URL for cloud sync."); }}>Sync now</button>
+        <button className="btn btn-secondary btn-sm" onClick={async()=>{ await setMeta("onboarding_completed", false); window.location.reload(); }}>Re-run setup / Edit House</button>
+        <button className="btn btn-ghost btn-sm" onClick={signOutLocal}>Sign out / local mode</button>
+      </div>
+      <p className="text-xs text-[var(--muted)]">Google sign-in is optional. Configure GOOGLE_CLIENT_ID/SECRET in the API env to enable it. The app works fully in local mode.</p>
+    </div>
+    <div className="border-t border-[var(--line)] pt-4">
+      <p className="text-sm font-semibold text-red-700">Danger zone</p>
+      <p className="text-xs text-[var(--muted)] mt-1">Reset demo data to the original Maple Street sample. This only affects local demo data.</p>
+      <button className="btn btn-ghost btn-sm text-red-600 mt-2" onClick={doReset}>Reset demo data</button>
+    </div>
+  </div>);
+}
+
+function InviteModal() {
+  const { closeModal } = useAppStore();
+  const [email, setEmail] = useState("");
+  return (<div className="space-y-4">
+    <h2 className="text-2xl font-semibold pr-8 display-serif">Invite a member</h2>
+    <p className="text-sm text-[var(--muted)]">Add someone to your household. In local mode, members are stored on this device. When cloud sync is configured, invitations can be sent by email.</p>
+    <div><Label>Email address</Label><input className="input" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com" /></div>
+    <div className="flex gap-2"><button className="btn btn-primary" onClick={async()=>{ if(!email.trim()) return; const { addMember } = await import("@/lib/services"); await addMember(DEFAULT_HOUSEHOLD_ID, { name: email.split("@")[0], email: email.trim(), role:"member", color:"#B8A7D8" }); closeModal(); }}>Add member</button><button className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+    <p className="text-xs text-[var(--muted)]">Note: email delivery requires configured API/SMTP. This adds the member locally now.</p>
+  </div>);
+}
+
+function BackupModal() {
+  const { closeModal } = useAppStore();
+  const [passphrase, setPassphrase] = useState("");
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function doExport() {
+    if (passphrase.length < 8) { setStatus("Use a passphrase of at least 8 characters."); return; }
+    setBusy(true); setStatus("");
+    try { await exportBackup(passphrase); setStatus("Backup exported. Keep your passphrase safe â€” it cannot be recovered."); }
+    catch(e:any){ setStatus(`Export failed: ${e?.message||"unknown error"}`); }
+    finally { setBusy(false); }
+  }
+  async function doImport() {
+    if (passphrase.length < 8) { setStatus("Enter the passphrase used when the backup was created."); return; }
+    const input = document.createElement("input"); input.type="file"; input.accept=".backup,.json";
+    input.onchange = async () => {
+      const file = input.files?.[0]; if(!file) return;
+      setBusy(true); setStatus("");
+      try { await importBackup(file, passphrase); setStatus("Backup restored. Reloading..."); setTimeout(()=>window.location.reload(), 800); }
+      catch(e:any){ setStatus(`Restore failed: ${e?.message||"unknown error"}`); }
+      finally { setBusy(false); }
+    };
+    input.click();
+  }
+  return (<div className="space-y-4">
+    <h2 className="text-2xl font-semibold pr-8 display-serif">Backup & restore</h2>
+    <p className="text-sm text-[var(--muted)]">Export an encrypted local backup of your household data. Backups are encrypted with AES-256-GCM using a key derived from your passphrase (PBKDF2-SHA256). The server never sees plaintext.</p>
+    <div><Label>Backup passphrase</Label><input className="input" type="password" value={passphrase} onChange={e=>setPassphrase(e.target.value)} placeholder="At least 8 characters" /></div>
+    <div className="flex gap-2 flex-wrap">
+      <button className="btn btn-primary" onClick={doExport} disabled={busy}>{busy?"Working...":"Export encrypted backup"}</button>
+      <button className="btn btn-secondary" onClick={doImport} disabled={busy}>Restore from backup</button>
+    </div>
+    {status && <p className="text-sm text-[var(--muted)] bg-black/[0.03] p-3 rounded-xl">{status}</p>}
+    <p className="text-xs text-[var(--muted)]">Important: if you lose the passphrase, the encrypted backup cannot be recovered. Store it safely.</p>
+  </div>);
+}
+
+

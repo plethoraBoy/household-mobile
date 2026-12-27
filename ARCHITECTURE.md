@@ -1,0 +1,48 @@
+# Architecture
+
+## Overview
+
+Household OS is a local-first monorepo application.
+
+- **Frontend (apps/web)**: Next.js App Router, TypeScript, Tailwind. Runs as a static-exportable client app. All data operations go through a local service layer.
+- **API (apps/api)**: Express/TypeScript service for cloud auth, sync, AI orchestration, and integrations. Optional for local use.
+- **Shared (packages/shared)**: Domain types, Zod schemas, money/date helpers.
+- **Desktop/Mobile shell (src-tauri)**: Tauri v2 wraps the web frontend; native plugins for notifications/shell.
+
+## Frontend layers
+
+1. **UI (components/views)**: Today, Calendar, House, Board, Module screens, Onboarding wizard, Modals, Composer.
+2. **State**: Zustand for UI state (active view, selected member filter, prefs, modal). Dexie `useLiveQuery` for reactive DB reads.
+3. **Services (`lib/services.ts`)**: domain operations (create/update/delete). Every mutation:
+   - validates input (Zod where applicable)
+   - writes to local DB
+   - appends to sync queue
+   - writes activity log
+4. **Persistence (`lib/db.ts`)**: Dexie/IndexedDB tables for all entities + sync queue + meta.
+5. **Sync (`lib/sync.ts`)**: enqueues ops, tracks pending/failed/synced, pushes to API when configured.
+6. **Backup (`lib/backup.ts`)**: client-side encrypted export/import.
+
+## Data flow
+
+UI -> service -> local DB (source of truth) -> sync queue -> (optional) API push/pull
+
+Reads are reactive from IndexedDB via `useLiveQuery`.
+
+## Local-first guarantees
+
+- App boots without network/auth.
+- Seed/demo data created locally.
+- All core CRUD works offline.
+- Sync queue is durable in IndexedDB.
+- Board mode is always available.
+
+## Native
+
+Tauri v2 config points to Next dev/build output. Native plugins: notification, shell. SQLite plugin can be added for native-only persistence (web uses IndexedDB).
+
+## Tradeoffs (current build)
+
+- Web persistence uses IndexedDB (Dexie). Native SQLite adapter is planned via Tauri plugin-sql (interface is compatible).
+- API sync store is in-memory demo; production should use Postgres + idempotency + auth.
+- AI composer uses deterministic local parsing by default; server LLM tool-calling is scaffolded.
+- OCR/Gmail/carrier are adapter placeholders with safe fallbacks.

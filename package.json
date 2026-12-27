@@ -1,0 +1,23 @@
+{
+  "name": "shared-household-life-os",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@12.30.1",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @household/web --filter @household/api dev",
+    "dev:web": "pnpm --filter @household/web dev",
+    "dev:api": "pnpm --filter @household/api dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "test:e2e": "pnpm --filter @household/web test:e2e",
+    "tauri": "pnpm --filter @household/web tauri",
+    "tauri:dev": "pnpm --filter @household/web tauri dev",
+    "tauri:build": "pnpm --filter @household/web tauri build",
+    "format": "pnpm -r format"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  }
+}

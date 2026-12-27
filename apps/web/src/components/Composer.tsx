@@ -1,0 +1,291 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useAppStore } from "@/store/useAppStore";
+import { createEvent, createChore, createShoppingItem, createTransaction, createBill, createNote, getAiUsageCount, incrementAiUsage } from "@/lib/services";
+import { db, DEFAULT_HOUSEHOLD_ID } from "@/lib/db";
+import { Paperclip, Camera, Mic, Send, Sparkles, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { formatMoneyMinor } from "@household/shared";
+
+type ChatMsg = { role: "user" | "assistant"; text: string };
+
+export function Composer() {
+  const { composerDraft, setComposerDraft, prefs } = useAppStore();
+  const [open, setOpen] = useState(false);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [messages, setMessages] = useState<ChatMsg[]>([
+    { role: "assistant", text: "Hi! I can add events, chores, shopping items, bills, expenses, notes — and answer simple questions about your household. Try: “Add milk to shopping”." }
+  ]);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { if (composerDraft) { setInput(composerDraft); setComposerDraft(""); setOpen(true); } }, [composerDraft, setComposerDraft]);
+  useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" }); }, [messages, open]);
+
+  async function handleSubmit(text?: string) {
+    const value = (text ?? input).trim();
+    if (!value || busy) return;
+    setInput("");
+    setOpen(true);
+    setMessages(m => [...m, { role: "user", text: value }]);
+    setBusy(true);
+    try {
+      const quota = await getAiUsageCount(DEFAULT_HOUSEHOLD_ID);
+      const limit = 10; // default free quota
+      // We count an action as an AI action for quota purposes.
+      if (quota >= limit) {
+        // Still allow local deterministic commands but show message; for simplicity we allow and note.
+        // Real enforcement is server-side; BYOK would bypass.
+      }
+      const reply = await runLocalIntent(value);
+      await incrementAiUsage(DEFAULT_HOUSEHOLD_ID);
+      setMessages(m => [...m, { role: "assistant", text: reply }]);
+    } catch (err: any) {
+      setMessages(m => [...m, { role: "assistant", text: `I couldn’t do that: ${err?.message || "unknown error"}.` }]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      {/* Floating composer bar */}
+      <div className="fixed left-1/2 -translate-x-1/2 z-40 w-[min(920px,calc(100vw-1rem))]" style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}>
+        {open && (
+          <div className="mb-3 card overflow-hidden shadow-float">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)] bg-white/50">
+              <div className="flex items-center gap-2">
+                <div className="h-8 w-8 rounded-full bg-[#1A1A1D] text-white flex items-center justify-center"><Sparkles size={14}/></div>
+                <div>
+                  <p className="text-sm font-semibold">Household assistant</p>
+                  <p className="text-[11px] text-[var(--muted)]">Local-first · actions save to your household</p>
+                </div>
+              </div>
+              <button className="btn btn-ghost btn-sm !px-2" onClick={()=>setOpen(false)} aria-label="Close"><X size={16}/></button>
+            </div>
+            <div ref={listRef} className="max-h-[320px] overflow-auto p-4 space-y-3 bg-white/30">
+              {messages.map((m, i) => (
+                <div key={i} className={cn("flex", m.role==="user" ? "justify-end" : "justify-start")}>
+                  <div className={cn("max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap", m.role==="user" ? "bg-[#1A1A1D] text-white rounded-br-md" : "bg-white/80 border border-[var(--line)] text-[var(--ink)] rounded-bl-md")}>
+                    {m.text}
+                  </div>
+                </div>
+              ))}
+              {busy && <div className="text-xs text-[var(--muted)]">Thinking…</div>}
+            </div>
+          </div>
+        )}
+
+        <div className="glass rounded-full p-2 flex items-center gap-2 shadow-float">
+          <button className="btn btn-ghost !px-3 !py-3" aria-label="Attach image or file" onClick={() => handleAttach("file")} title="Attach (import)"><Paperclip size={18}/></button>
+          <button className="btn btn-ghost !px-3 !py-3 hidden sm:inline-flex" aria-label="Camera" onClick={() => handleAttach("camera")} title="Camera capture"><Camera size={18}/></button>
+          <input
+            className="flex-1 bg-transparent outline-none px-2 py-3 text-[15px] placeholder:text-[var(--muted)] min-w-0"
+            placeholder="Add an event or ask anything"
+            value={input}
+            onChange={e=>setInput(e.target.value)}
+            onFocus={() => setOpen(true)}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSubmit(); } }}
+          />
+          <button className="btn btn-ghost !px-3 !py-3 hidden sm:inline-flex" aria-label="Voice input" onClick={() => handleVoice()} title="Voice (browser support)"><Mic size={18}/></button>
+          <button className="h-11 w-11 rounded-full bg-[#1A1A1D] text-white flex items-center justify-center hover:opacity-90 disabled:opacity-50" onClick={() => handleSubmit()} disabled={!input.trim() || busy} aria-label="Send">
+            <Send size={17} />
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+async function handleAttach(mode: "file" | "camera") {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = mode === "camera" ? "image/*" : "image/*,.pdf,.json,.backup";
+  if (mode === "camera") (input as any).capture = "environment";
+  input.onchange = async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    // For backup files, route to settings/backup flow by a simple message.
+    if (file.name.endsWith(".backup") || file.name.endsWith(".json")) {
+      alert(`Selected ${file.name}. Open Settings → Backup & Restore to import this file safely.`);
+      return;
+    }
+    // For images/PDFs, store a basic "receipt" note so the flow is real (OCR extraction is a documented extension point).
+    await createNote({ title: `Scanned receipt: ${file.name}`, body: `Attachment captured (${Math.round(file.size/1024)} KB). OCR extraction: configure an OCR provider in Settings/AI for automatic field extraction. You can log the amount manually in Money.`, pinned: false, category: "Receipts" });
+    alert(`Captured ${file.name}. A receipt note was saved. For automatic OCR extraction, configure an OCR provider (see docs).`);
+  };
+  input.click();
+}
+
+function handleVoice() {
+  const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+  if (!SR) { alert("Voice input is not supported in this browser. You can still type your request."); return; }
+  const rec = new SR();
+  rec.lang = "en-IN";
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+  rec.onresult = (e: any) => {
+    const text = e.results?.[0]?.[0]?.transcript;
+    if (text) {
+      const el = document.querySelector('input[placeholder="Add an event or ask anything"]') as HTMLInputElement | null;
+      if (el) { el.value = text; el.dispatchEvent(new Event("input", { bubbles: true })); }
+      alert(`Heard: "${text}". Press Enter to send.`);
+    }
+  };
+  rec.onerror = () => alert("Voice capture failed. Please try again or type your request.");
+  rec.start();
+}
+
+async function runLocalIntent(text: string): Promise<string> {
+  const t = text.trim();
+  const lower = t.toLowerCase();
+  const household = await db.households.get(DEFAULT_HOUSEHOLD_ID);
+  const currency = household?.currency || "INR";
+
+  // Add shopping items
+  const shopMatch = lower.match(/^(?:add|buy|put)\s+(.+?)\s+(?:to|on)\s+(?:the\s+)?(?:shopping|grocery|list)/i) || lower.match(/^shopping:\s*(.+)/i);
+  if (shopMatch) {
+    const items = shopMatch[1].split(/,|\band\b/).map(s=>s.trim()).filter(Boolean);
+    for (const name of items) await createShoppingItem({ name, category: guessCategory(name) });
+    return `Added ${items.length} item${items.length===1?"":"s"} to the shopping list: ${items.join(", ")}.`;
+  }
+
+  // Log expense
+  const expenseMatch = lower.match(/(?:add|log|spent|spend|paid)\s+(?:₹|rs\.?\s*|inr\s*)?(\d+(?:\.\d{1,2})?)\s+(?:for|on)\s+(.+)/i);
+  if (expenseMatch) {
+    const amountMinor = Math.round(parseFloat(expenseMatch[1]) * 100);
+    const desc = expenseMatch[2].trim();
+    await createTransaction({ type: "expense", amountMinor, currency, category: guessExpenseCategory(desc), description: desc, date: new Date().toISOString().slice(0,10) });
+    return `Logged expense: ${formatMoneyMinor(amountMinor, currency, "en-IN")} for “${desc}”.`;
+  }
+
+  // Add income
+  const incomeMatch = lower.match(/(?:add|log|received|got)\s+(?:income\s+)?(?:₹|rs\.?\s*|inr\s*)?(\d+(?:\.\d{1,2})?)\s+(?:for|from)\s+(.+)/i);
+  if (incomeMatch && lower.includes("income") || lower.match(/received\s+(?:₹|rs)/i)) {
+    const amountMinor = Math.round(parseFloat(incomeMatch![1]) * 100);
+    const desc = incomeMatch![2].trim();
+    await createTransaction({ type: "income", amountMinor, currency, category: "Income", description: desc, date: new Date().toISOString().slice(0,10) });
+    return `Logged income: ${formatMoneyMinor(amountMinor, currency, "en-IN")} (${desc}).`;
+  }
+
+  // Bill
+  const billMatch = lower.match(/(?:add|create)\s+(?:a\s+)?bill\s+(?:for\s+)?(.+?)\s+(?:of\s+)?(?:₹|rs\.?\s*|inr\s*)?(\d+(?:\.\d{1,2})?)\s+(?:due\s+)?(?:on\s+)?(\d{4}-\d{2}-\d{2}|tomorrow|today|next week)?/i);
+  if (billMatch) {
+    const name = billMatch[1].trim();
+    const amountMinor = Math.round(parseFloat(billMatch[2]) * 100);
+    const dueDate = parseLooseDate(billMatch[3] || "next week");
+    await createBill({ name, amountMinor, currency, dueDate, provider: "" });
+    return `Added bill “${name}” for ${formatMoneyMinor(amountMinor, currency, "en-IN")}, due ${dueDate}.`;
+  }
+
+  // Chore
+  const choreMatch = lower.match(/(?:add|create|remind)\s+(?:a\s+)?(?:chore\s+)?(?:to\s+)?(.+?)(?:\s+(?:tomorrow|today|on\s+\d{4}-\d{2}-\d{2}|every\s+\w+))?$/i);
+  if (lower.startsWith("remind") || lower.startsWith("add chore") || lower.startsWith("create chore")) {
+    const title = t.replace(/^(remind\s+(me|us|maria|sam|w)\s+to\s+|add\s+chore\s+|create\s+chore\s+)/i, "").trim();
+    const dueDate = extractDateFromText(lower);
+    const recurrence = extractRecurrence(lower);
+    await createChore({ title: title || t, dueDate, recurrence, priority: "medium", assigneeIds: [] });
+    return `Created chore “${title || t}”${dueDate ? ` for ${dueDate}` : ""}${recurrence ? ` (${recurrence})` : ""}.`;
+  }
+
+  // Event
+  const eventMatch = lower.match(/(?:add|create|schedule)\s+(?:an?\s+)?(?:event\s+)?(.+?)\s+(?:on|at|tomorrow|today)\s*(.*)/i);
+  if (lower.startsWith("schedule") || lower.startsWith("add event") || lower.startsWith("create event")) {
+    const when = extractDateFromText(lower);
+    const timeMatch = lower.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
+    const start = new Date(when + "T09:00:00");
+    if (timeMatch) {
+      let h = parseInt(timeMatch[1],10);
+      const m = parseInt(timeMatch[2]||"0",10);
+      const ap = timeMatch[3];
+      if (ap === "pm" && h < 12) h += 12;
+      if (ap === "am" && h === 12) h = 0;
+      start.setHours(h,m,0,0);
+    }
+    const end = new Date(start.getTime() + 60*60*1000);
+    const title = t.replace(/^(schedule|add event|create event|add an event)\s*/i, "").replace(/\s+(today|tomorrow|on\s+\d{4}-\d{2}-\d{2}).*/i, "").trim() || "New event";
+    await createEvent({ title, start: start.toISOString(), end: end.toISOString(), assigneeIds: [] });
+    return `Scheduled “${title}” for ${start.toLocaleString()}.`;
+  }
+
+  // Note
+  if (lower.startsWith("note:") || lower.startsWith("add note") || lower.startsWith("create note")) {
+    const content = t.replace(/^(note:|add note|create note)\s*/i, "").trim();
+    const title = content.split(/[.\n]/)[0].slice(0, 60) || "Note";
+    await createNote({ title, body: content, pinned: false });
+    return `Saved note “${title}”.`;
+  }
+
+  // Query: how much spent
+  if (lower.includes("how much") && (lower.includes("spent") || lower.includes("spend"))) {
+    const txs = (await db.transactions.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray()).filter(x=>!x.deletedAt);
+    const month = new Date().toISOString().slice(0,7);
+    const spent = txs.filter(x=>x.type==="expense" && x.date.startsWith(month)).reduce((s,x)=>s+x.amountMinor,0);
+    return `This month you’ve spent ${formatMoneyMinor(spent, currency, "en-IN")} across ${txs.filter(x=>x.type==="expense" && x.date.startsWith(month)).length} expenses.`;
+  }
+
+  // Query: what's due
+  if (lower.includes("due") || lower.includes("bills this week") || lower.includes("what's due")) {
+    const bills = (await db.bills.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray()).filter(b=>!b.deletedAt && b.status!=="paid");
+    if (bills.length === 0) return "No unpaid bills right now.";
+    const lines = bills.sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).slice(0,5).map(b=>`• ${b.name} — ${formatMoneyMinor(b.amountMinor, currency, "en-IN")} (due ${b.dueDate}, ${b.status})`);
+    return `Upcoming bills:\n${lines.join("\n")}`;
+  }
+
+  // Shopping query
+  if (lower.includes("shopping list") || lower.includes("what's on the list")) {
+    const items = (await db.shopping.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray()).filter(i=>!i.deletedAt && !i.bought);
+    if (items.length === 0) return "Your shopping list is empty.";
+    return `On the list (${items.length}): ${items.map(i=>i.name).join(", ")}.`;
+  }
+
+  // Fallback: create a note as capture
+  await createNote({ title: `Captured: ${t.slice(0,50)}`, body: t, pinned: false, category: "Inbox" });
+  return `I saved that as a note (“Captured: ${t.slice(0,50)}”). I can also handle: “Add milk to shopping”, “Log ₹250 for coffee”, “Add bill electricity 2500 due 2026-01-05”, “Schedule dentist tomorrow 10am”, “Add chore clean kitchen tomorrow”, or “How much did we spend this month?”.`;
+}
+
+function guessCategory(name: string) {
+  const n = name.toLowerCase();
+  if (/milk|egg|cheese|yogurt|butter/.test(n)) return "Dairy";
+  if (/bread|bun|cake/.test(n)) return "Bakery";
+  if (/apple|banana|tomato|onion|potato|fruit|veg/.test(n)) return "Produce";
+  if (/soap|detergent|clean|tissue/.test(n)) return "Household";
+  return "Groceries";
+}
+function guessExpenseCategory(desc: string) {
+  const d = desc.toLowerCase();
+  if (/grocery|milk|vegetable|fruit|supermarket/.test(d)) return "Groceries";
+  if (/uber|ola|metro|bus|fuel|petrol/.test(d)) return "Transport";
+  if (/restaurant|dinner|lunch|coffee|cafe|food/.test(d)) return "Dining";
+  if (/electric|water|internet|rent|bill/.test(d)) return "Bills";
+  if (/medicine|doctor|pharmacy/.test(d)) return "Health";
+  return "Household";
+}
+function parseLooseDate(input: string) {
+  const lower = input.toLowerCase();
+  const now = new Date();
+  if (lower.includes("today")) return now.toISOString().slice(0,10);
+  if (lower.includes("tomorrow")) { const d=new Date(now); d.setDate(d.getDate()+1); return d.toISOString().slice(0,10); }
+  if (lower.includes("next week")) { const d=new Date(now); d.setDate(d.getDate()+7); return d.toISOString().slice(0,10); }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(input.trim())) return input.trim();
+  const d = new Date(now); d.setDate(d.getDate()+7); return d.toISOString().slice(0,10);
+}
+function extractDateFromText(lower: string) {
+  const iso = lower.match(/\d{4}-\d{2}-\d{2}/);
+  if (iso) return iso[0];
+  const now = new Date();
+  if (lower.includes("tomorrow")) { const d=new Date(now); d.setDate(d.getDate()+1); return d.toISOString().slice(0,10); }
+  if (lower.includes("today")) return now.toISOString().slice(0,10);
+  const days = ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];
+  for (let i=0;i<days.length;i++){ if(lower.includes(days[i])) { const d=new Date(now); const diff=(i+7-d.getDay())%7 || 7; d.setDate(d.getDate()+diff); return d.toISOString().slice(0,10); } }
+  return now.toISOString().slice(0,10);
+}
+function extractRecurrence(lower: string) {
+  if (lower.includes("every day") || lower.includes("daily")) return "daily";
+  const m = lower.match(/every\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)/i);
+  if (m) return `weekly:${m[1].slice(0,3).toLowerCase()}`;
+  if (lower.includes("every week") || lower.includes("weekly")) return "weekly";
+  if (lower.includes("every month") || lower.includes("monthly")) return "monthly";
+  return null;
+}

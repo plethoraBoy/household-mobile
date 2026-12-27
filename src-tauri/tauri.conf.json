@@ -1,0 +1,32 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Household OS",
+  "version": "0.1.0",
+  "identifier": "com.maplestreet.householdos",
+  "build": {
+    "beforeDevCommand": "pnpm --filter @household/web dev",
+    "devUrl": "http://localhost:3000",
+    "beforeBuildCommand": "pnpm --filter @household/web build",
+    "frontendDist": "../apps/web/out"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Maple Street — Household OS",
+        "width": 1280,
+        "height": 860,
+        "minWidth": 390,
+        "minHeight": 700,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": []
+  }
+}
