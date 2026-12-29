@@ -92,7 +92,7 @@ export function TodayView() {
                 onClick={() => setSelectedMemberId(m.id)}
                 className={cn(
                   "h-9 min-w-9 px-3 rounded-full text-xs font-bold transition-all inline-flex items-center justify-center",
-                  selectedMemberId === m.id ? "bg-[#1A1A1D] text-white" : "text-[var(--muted)] hover:bg-black/5"
+                  selectedMemberId === m.id ? "bg-[var(--accent)] text-[var(--accent-contrast)]" : "text-[var(--muted)] hover:bg-black/5"
                 )}
                 title={m.full || m.label}
                 style={selectedMemberId !== m.id && m.color ? { color: m.color } : undefined}
