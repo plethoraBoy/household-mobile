@@ -190,6 +190,15 @@ export async function createRecipe(data: Omit<Recipe, "id"|"householdId"|"create
   await log(recipe.householdId, { actorName, action: "created", entityType: "recipe", entityId: recipe.id, entityLabel: recipe.title, summary: `Saved recipe "${recipe.title}"` });
   return recipe;
 }
+export async function updateRecipe(id: string, patch: Partial<Recipe>, actorName = "You") {
+  const existing = await db.recipes.get(id);
+  if (!existing) throw new Error("Recipe not found");
+  const next: Recipe = { ...existing, ...patch, updatedAt: nowIso(), version: existing.version + 1 };
+  await db.recipes.put(next);
+  await enqueueSync({ householdId: next.householdId, entityType: "recipe", entityId: id, operation: "update", payload: next, baseVersion: existing.version, operationVersion: next.version });
+  await log(next.householdId, { actorName, action: "updated", entityType: "recipe", entityId: id, entityLabel: next.title, summary: `Updated recipe "${next.title}"` });
+  return next;
+}
 export async function deleteRecipe(id: string, actorName="You") {
   const existing = await db.recipes.get(id); if (!existing) return;
   await db.recipes.put({ ...existing, deletedAt: nowIso(), updatedAt: nowIso(), version: existing.version + 1 });
