@@ -8,7 +8,7 @@ import { createEvent, updateEvent, deleteEvent, createChore, createShoppingItem,
 import { exportBackup, importBackup } from "@/lib/backup";
 import { simulateSync } from "@/lib/sync";
 import { X } from "lucide-react";
-import { Input } from "@heroui/react";
+import { Input, TextArea } from "@heroui/react";
 import { cn } from "@/lib/utils";
 
 export function ModalRoot() {
@@ -103,7 +103,7 @@ function NoteModal() {
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">New note</h2>
     <div><Label>Title</Label><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Note title" autoFocus /></div>
-    <div><Label>Body</Label><textarea className="input min-h-[160px]" value={body} onChange={e=>setBody(e.target.value)} placeholder="Write something..." /></div>
+    <div><Label>Body</Label><TextArea variant="secondary" className="input min-h-[160px]" value={body} onChange={e=>setBody(e.target.value)} placeholder="Write something..." /></div>
     <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Save note</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
 }
