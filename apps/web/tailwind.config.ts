@@ -29,8 +29,8 @@ const config: Config = {
         xl3: "1.75rem",
       },
       fontFamily: {
-        sans: ["var(--font-sans)", "Plus Jakarta Sans", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
-        display: ["var(--font-display)", "Instrument Serif", "Georgia", "serif"],
+        sans: ["var(--font-sans)", "DM Sans", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        display: ["var(--font-display)", "DM Serif Display", "Georgia", "serif"],
       },
       backgroundImage: {
         "hero-warm": "linear-gradient(135deg, #F6ECE4 0%, #F2DFD3 45%, #EDE7F6 100%)",
