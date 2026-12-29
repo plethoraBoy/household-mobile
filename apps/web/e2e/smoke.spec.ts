@@ -23,7 +23,15 @@ test("can complete onboarding and reach Today", async ({ page }) => {
     await page.getByText("Here's your house.").waitFor();
     await page.getByRole("button", { name: "Continue" }).click();
   }
-  await expect(page.getByText(/Good (morning|afternoon|evening)/)).toBeVisible({ timeout: 15000 });
+  const finalBody = await page.locator("body").innerText();
+  console.log("UI after onboarding:", finalBody.slice(0, 1800));
+  const greeting = page.getByText(/Good (morning|afternoon|evening)/);
+  try {
+    await expect(greeting).toBeVisible({ timeout: 15000 });
+  } catch (error) {
+    await page.screenshot({ path: "test-results/onboarding-final-state.png", fullPage: true });
+    throw error;
+  }
 });
 
 test("keeps the application within a narrow mobile viewport", async ({ page }) => {
