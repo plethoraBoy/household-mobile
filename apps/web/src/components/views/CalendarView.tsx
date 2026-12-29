@@ -51,7 +51,7 @@ export function CalendarView() {
   function next() { setAnchor(d => addDays(d, mode === "week" ? 7 : 3)); }
 
   const rangeLabel = days.length > 1
-    ? `${days[0].toLocaleDateString("en-US",{month:"long", day:"numeric"})} â€“ ${days[days.length-1].toLocaleDateString("en-US",{month: days[0].getMonth()===days[days.length-1].getMonth()?"long":"long", day:"numeric", year:"numeric"})}`
+    ? `${days[0].toLocaleDateString("en-US",{month:"long", day:"numeric"})} – ${days[days.length-1].toLocaleDateString("en-US",{month: days[0].getMonth()===days[days.length-1].getMonth()?"long":"long", day:"numeric", year:"numeric"})}`
     : days[0].toLocaleDateString("en-US",{month:"long", day:"numeric", year:"numeric"});
 
   async function handleDrop(day: Date, hour: number) {
@@ -118,7 +118,7 @@ export function CalendarView() {
         <div className="flex items-center justify-between gap-4 mb-3">
           <div>
             <h3 className="font-semibold">Daily tasks</h3>
-            <p className="text-xs text-[var(--muted)]">Bills, chores, and small things around the days youâ€™re viewing.</p>
+            <p className="text-xs text-[var(--muted)]">Bills, chores, and small things around the days you’re viewing.</p>
           </div>
         </div>
         <div className="grid gap-3" style={{gridTemplateColumns:`repeat(${days.length}, minmax(0,1fr))`}}>
@@ -130,12 +130,12 @@ export function CalendarView() {
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)] mb-2">{day.toLocaleDateString("en-US",{weekday:"short", day:"numeric"})}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {dChores.slice(0,2).map(c => (
-                    <span key={c.id} className={cn("badge truncate max-w-full", c.status==="done"?"text-green-700":"")}>{c.status==="done"?"âœ“ ":""}{c.title}</span>
+                    <span key={c.id} className={cn("badge truncate max-w-full", c.status==="done"?"text-green-700":"")}>{c.status==="done"?"✓ ":""}{c.title}</span>
                   ))}
                   {dBills.slice(0,1).map(b => (
                     <span key={b.id} className="badge text-amber-700 border-amber-200 bg-amber-50 truncate max-w-full">{b.name}</span>
                   ))}
-                  {dChores.length===0 && dBills.length===0 && <span className="text-xs text-[var(--muted)]">â€”</span>}
+                  {dChores.length===0 && dBills.length===0 && <span className="text-xs text-[var(--muted)]">—</span>}
                 </div>
               </div>
             );
@@ -207,7 +207,7 @@ export function CalendarView() {
                         title={e.title}
                       >
                         <p className="text-[11px] font-semibold text-[#5f554f] tabular-nums">
-                          {new Date(e.start).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})} â€“ {new Date(e.end).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}
+                          {new Date(e.start).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})} – {new Date(e.end).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}
                         </p>
                         <p className="mt-1 text-sm font-semibold text-[#2b2725] leading-snug line-clamp-2">{e.title}</p>
                         {e.location && <p className="mt-1 text-[11px] text-[#6d625d] truncate">{e.location}</p>}
