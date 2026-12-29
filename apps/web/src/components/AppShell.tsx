@@ -174,7 +174,7 @@ export function AppShell() {
             >
               <Shield size={18} />
             </button>
-            <button className="btn btn-ghost !px-2.5 !py-2 relative" aria-label="Notifications" onClick={() => setActiveView("custom")}>
+            <button className="btn btn-ghost !px-2.5 !py-2 relative" aria-label="Notifications" onClick={() => openModule("activity")}>
               <Bell size={18} />
               {syncState.pending > 0 && <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#F0A07D]" />}
             </button>
