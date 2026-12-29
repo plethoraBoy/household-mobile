@@ -252,6 +252,7 @@ export async function deleteBill(id: string, actorName="You") {
   const existing = await db.bills.get(id); if (!existing) return;
   await db.bills.put({ ...existing, deletedAt: nowIso(), updatedAt: nowIso(), version: existing.version + 1 });
   await enqueueSync({ householdId: existing.householdId, entityType: "bill", entityId: id, operation: "delete", payload: { id }, baseVersion: existing.version, operationVersion: existing.version + 1 });
+  await log(existing.householdId, { actorName, action: "deleted", entityType: "bill", entityId: id, entityLabel: existing.name, summary: `Deleted bill "${existing.name}"` });
 }
 
 // Budgets
