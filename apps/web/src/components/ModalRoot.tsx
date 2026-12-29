@@ -63,7 +63,7 @@ function EventModal() {
         <div><Label>End</Label><input className="input" type="time" value={endTime} onChange={e=>setEndTime(e.target.value)} /></div>
       </div>
       <div><Label>Location</Label><input className="input" value={location} onChange={e=>setLocation(e.target.value)} placeholder="Optional" /></div>
-      <div><Label>Assign to</Label><div className="flex flex-wrap gap-2">{members.map(m => { const sel=assigneeIds.includes(m.id); return <button type="button" key={m.id} onClick={()=>setAssigneeIds(sel?assigneeIds.filter(x=>x!==m.id):[...assigneeIds,m.id])} className={cn("px-3 py-2 rounded-full text-sm border", sel?"bg-[#1A1A1D] text-white border-[#1A1A1D]":"bg-white/60 border-[var(--line)]")}>{m.name}</button>; })}</div></div>
+      <div><Label>Assign to</Label><div className="flex flex-wrap gap-2">{members.map(m => { const sel=assigneeIds.includes(m.id); return <button type="button" key={m.id} onClick={()=>setAssigneeIds(sel?assigneeIds.filter(x=>x!==m.id):[...assigneeIds,m.id])} className={cn("px-3 py-2 rounded-full text-sm border", sel?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")}>{m.name}</button>; })}</div></div>
       <div className="flex items-center gap-2 pt-2"><button className="btn btn-primary" type="submit">{existing?"Save changes":"Create event"}</button>{existing && <button type="button" className="btn btn-ghost text-red-600" onClick={remove}>Delete</button>}<button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
     </form>
   );
@@ -78,7 +78,7 @@ function ChoreModal() {
     <h2 className="text-2xl font-semibold pr-8 display-serif">Add chore</h2>
     <div><Label>Title</Label><input className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="What needs doing?" autoFocus /></div>
     <div className="grid grid-cols-2 gap-3"><div><Label>Due date</Label><input className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} /></div><div><Label>Priority</Label><select className="input" value={priority} onChange={e=>setPriority(e.target.value as any)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div></div>
-    <div><Label>Assign to</Label><div className="flex flex-wrap gap-2">{members.map(m => { const sel=assigneeIds.includes(m.id); return <button type="button" key={m.id} onClick={()=>setAssigneeIds(sel?assigneeIds.filter(x=>x!==m.id):[...assigneeIds,m.id])} className={cn("px-3 py-2 rounded-full text-sm border", sel?"bg-[#1A1A1D] text-white border-[#1A1A1D]":"bg-white/60 border-[var(--line)]")}>{m.name}</button>; })}</div></div>
+    <div><Label>Assign to</Label><div className="flex flex-wrap gap-2">{members.map(m => { const sel=assigneeIds.includes(m.id); return <button type="button" key={m.id} onClick={()=>setAssigneeIds(sel?assigneeIds.filter(x=>x!==m.id):[...assigneeIds,m.id])} className={cn("px-3 py-2 rounded-full text-sm border", sel?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")}>{m.name}</button>; })}</div></div>
     <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Add chore</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
 }
@@ -114,7 +114,7 @@ function TransactionModal() {
   async function save(e: React.FormEvent){ e.preventDefault(); const minor = Math.round(parseFloat(amount||"0")*100); if(!minor||!description.trim()) return; await createTransaction({ type, amountMinor:minor, currency: household?.currency||"INR", category, description:description.trim(), date }); closeModal(); }
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Log transaction</h2>
-    <div className="flex gap-2">{(["expense","income"] as const).map(t => <button type="button" key={t} onClick={()=>setType(t)} className={cn("px-4 py-2 rounded-full text-sm font-semibold border", type===t?"bg-[#1A1A1D] text-white border-[#1A1A1D]":"bg-white/60 border-[var(--line)]")}>{t}</button>)}</div>
+    <div className="flex gap-2">{(["expense","income"] as const).map(t => <button type="button" key={t} onClick={()=>setType(t)} className={cn("px-4 py-2 rounded-full text-sm font-semibold border", type===t?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")}>{t}</button>)}</div>
     <div className="grid grid-cols-2 gap-3"><div><Label>Amount</Label><input className="input" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} /></div><div><Label>Date</Label><input className="input" type="date" value={date} onChange={e=>setDate(e.target.value)} /></div></div>
     <div><Label>Category</Label><select className="input" value={category} onChange={e=>setCategory(e.target.value)}>{["Groceries","Dining","Transport","Bills","Household","Shopping","Health","Entertainment","Subscriptions","Salary","Other"].map(c=><option key={c}>{c}</option>)}</select></div>
     <div><Label>Description</Label><input className="input" value={description} onChange={e=>setDescription(e.target.value)} placeholder="What was this for?" /></div>
@@ -166,7 +166,7 @@ function CustomTabModal() {
     <h2 className="text-2xl font-semibold pr-8 display-serif">Custom tab</h2>
     <p className="text-sm text-[var(--muted)]">Pick what the 4th tab opens. You can change this anytime (right-click or long-press the tab).</p>
     <div className="grid grid-cols-2 gap-2">
-      {options.map(o => (<button key={o.id} onClick={()=>pick(o.id)} className={cn("p-3 rounded-2xl border text-left text-sm font-medium", prefs.customNav===o.id?"bg-[#1A1A1D] text-white border-[#1A1A1D]":"bg-white/60 border-[var(--line)] hover:bg-white")}>{o.label}</button>))}
+      {options.map(o => (<button key={o.id} onClick={()=>pick(o.id)} className={cn("p-3 rounded-2xl border text-left text-sm font-medium", prefs.customNav===o.id?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)] hover:bg-white")}>{o.label}</button>))}
     </div>
   </div>);
 }
@@ -203,11 +203,11 @@ function SettingsModal() {
       </div>
       <div className="flex items-center justify-between gap-4 py-2 border-t border-[var(--line)]">
         <div><p className="font-medium text-sm">Privacy mode</p><p className="text-xs text-[var(--muted)]">Hide balances and sensitive amounts on screen.</p></div>
-        <button className={cn("px-4 py-2 rounded-full text-sm font-semibold border", prefs.privacyMode?"bg-[#1A1A1D] text-white border-[#1A1A1D]":"bg-white/60 border-[var(--line)]")} onClick={()=>{ const v=!prefs.privacyMode; setPrefs({...prefs, privacyMode:v}); savePreferences({privacyMode:v}); }}>{prefs.privacyMode?"On":"Off"}</button>
+        <button className={cn("px-4 py-2 rounded-full text-sm font-semibold border", prefs.privacyMode?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")} onClick={()=>{ const v=!prefs.privacyMode; setPrefs({...prefs, privacyMode:v}); savePreferences({privacyMode:v}); }}>{prefs.privacyMode?"On":"Off"}</button>
       </div>
       <div className="flex items-center justify-between gap-4 py-2 border-t border-[var(--line)]">
         <div><p className="font-medium text-sm">Notifications</p><p className="text-xs text-[var(--muted)]">Reminders for events, chores, and bills.</p></div>
-        <button className={cn("px-4 py-2 rounded-full text-sm font-semibold border", prefs.notifications?"bg-[#1A1A1D] text-white border-[#1A1A1D]":"bg-white/60 border-[var(--line)]")} onClick={()=>{ const v=!prefs.notifications; setPrefs({...prefs, notifications:v}); savePreferences({notifications:v}); }}>{prefs.notifications?"On":"Off"}</button>
+        <button className={cn("px-4 py-2 rounded-full text-sm font-semibold border", prefs.notifications?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")} onClick={()=>{ const v=!prefs.notifications; setPrefs({...prefs, notifications:v}); savePreferences({notifications:v}); }}>{prefs.notifications?"On":"Off"}</button>
       </div>
     </div>
     <div className="border-t border-[var(--line)] pt-4 space-y-2">
