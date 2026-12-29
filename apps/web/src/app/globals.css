@@ -60,7 +60,7 @@ body {
     radial-gradient(800px 520px at 92% 5%, #E7EDF8 0%, transparent 52%),
     radial-gradient(600px 400px at 50% 100%, #F3EAE2 0%, transparent 60%),
     linear-gradient(180deg, #FBF7F4 0%, #F7F1EC 100%);
-  font-family: var(--font-sans), "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans), "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -118,7 +118,7 @@ body::before {
 .muted { color: var(--muted); }
 
 .display-serif {
-  font-family: var(--font-display), "Instrument Serif", Georgia, "Times New Roman", serif;
+  font-family: var(--font-display), "DM Serif Display", Georgia, "Times New Roman", serif;
   letter-spacing: -0.02em;
   line-height: 1.08;
 }
