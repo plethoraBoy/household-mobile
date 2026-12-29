@@ -8,7 +8,7 @@ import { formatMoneyMinor, monthKey } from "@household/shared";
 import { cn, relativeDay } from "@/lib/utils";
 import {
   createChore, toggleChore, deleteChore, createShoppingItem, toggleShoppingItem, deleteShoppingItem,
-  createNote, updateNote, deleteNote, createTransaction, deleteTransaction, createBill, markBillPaid, deleteBill,
+  createNote, updateNote, deleteNote, createTransaction, deleteTransaction, createBill, updateBill, markBillPaid, deleteBill,
   upsertBudget, createSavingsPlan, contributeSavings, createTrip, deleteTrip, createTicket, deleteTicket,
   createPackage, updatePackage, deletePackage, createRecipe, deleteRecipe, listActivity
 } from "@/lib/services";
