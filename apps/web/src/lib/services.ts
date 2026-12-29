@@ -137,6 +137,15 @@ export async function createShoppingItem(input: unknown, actorName = "You") {
   await log(item.householdId, { actorName, action: "created", entityType: "shopping_item", entityId: item.id, entityLabel: item.name, summary: `Added "${item.name}" to shopping list` });
   return item;
 }
+export async function updateShoppingItem(id: string, patch: Partial<ShoppingItem>, actorName = "You") {
+  const existing = await db.shopping.get(id);
+  if (!existing) throw new Error("Shopping item not found");
+  const next: ShoppingItem = { ...existing, ...patch, updatedAt: nowIso(), version: existing.version + 1 };
+  await db.shopping.put(next);
+  await enqueueSync({ householdId: next.householdId, entityType: "shopping_item", entityId: id, operation: "update", payload: next, baseVersion: existing.version, operationVersion: next.version });
+  await log(next.householdId, { actorName, action: "updated", entityType: "shopping_item", entityId: id, entityLabel: next.name, summary: `Updated shopping item "${next.name}"` });
+  return next;
+}
 export async function toggleShoppingItem(id: string, actorName = "You") {
   const existing = await db.shopping.get(id); if (!existing) throw new Error("Item not found");
   const next: ShoppingItem = { ...existing, bought: !existing.bought, boughtAt: !existing.bought ? nowIso() : null, updatedAt: nowIso(), version: existing.version + 1 };
