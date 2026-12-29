@@ -354,7 +354,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
 
         <div className="mt-10 pt-6">
           <button onClick={step === 6 ? finish : next} disabled={saving} className="w-full bg-white text-[#1A1A1D] rounded-full py-4 px-6 font-semibold text-lg flex items-center justify-center gap-3 hover:bg-[#F5F0EB] transition-colors disabled:opacity-60">
-            <span className="inline-flex items-center justify-center h-7 w-7 rounded-md border border-[#1A1A1D]/20"><BrandMark dark /></span>
+            <span className="inline-flex items-center justify-center h-7 w-7 rounded-md border border-[var(--accent)]/20"><BrandMark dark /></span>
             {saving ? "Setting up..." : "Continue"}
           </button>
           {step < 6 && <button onClick={()=>setStep(6)} className="w-full mt-3 text-sm text-white/45 hover:text-white/70">Skip for now</button>}
