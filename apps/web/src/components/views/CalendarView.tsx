@@ -7,6 +7,7 @@ import { useAppStore } from "@/store/useAppStore";
 import { createEvent, updateEvent } from "@/lib/services";
 import { cn, addDays, startOfDay, isSameDay, formatShortDay } from "@/lib/utils";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { Button } from "@heroui/react";
 
 type ViewMode = "three" | "week";
 
@@ -108,7 +109,7 @@ export function CalendarView() {
               <button key={m.id} onClick={() => setSelectedMemberId(m.id)} className={cn("h-9 w-9 rounded-full text-[11px] font-bold border-2 transition-all", selectedMemberId===m.id?"ring-2 ring-[var(--ink)] ring-offset-1":"opacity-80 hover:opacity-100")} style={{backgroundColor:m.color, color:"white", borderColor:"white"}} title={m.name}>{m.initials}</button>
             ))}
           </div>
-          <button className="btn btn-primary" onClick={() => openModal({type:"event", defaultDate: anchor.toISOString().slice(0,10)})}><Plus size={16}/> Add event</button>
+          <Button variant="primary" onPress={() => openModal({type:"event", defaultDate: anchor.toISOString().slice(0,10)})}><Plus size={16}/> Add event</Button>
         </div>
       </div>
 
