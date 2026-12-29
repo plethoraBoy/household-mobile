@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, DEFAULT_HOUSEHOLD_ID } from "@/lib/db";
 import { useAppStore, type ModuleId } from "@/store/useAppStore";
@@ -150,8 +150,13 @@ function ShoppingModule() {
 function NotesModule() {
   const notes = useLiveQuery(() => db.notes.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
   const [title, setTitle] = useState(""); const [body, setBody] = useState(""); const [selected, setSelected] = useState<string | null>(null);
+  const [draftTitle, setDraftTitle] = useState(""); const [draftBody, setDraftBody] = useState("");
   const list = notes.filter(n=>!n.deletedAt).sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0) || b.updatedAt.localeCompare(a.updatedAt));
   const selectedNote = list.find(n=>n.id===selected);
+  useEffect(() => {
+    setDraftTitle(selectedNote?.title ?? "");
+    setDraftBody(selectedNote?.body ?? "");
+  }, [selectedNote?.id]);
   async function add(e: React.FormEvent){ e.preventDefault(); if(!title.trim()) return; const n = await createNote({ title: title.trim(), body, pinned:false }); setTitle(""); setBody(""); setSelected(n.id); }
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[0.8fr_1.2fr] gap-6">
@@ -176,13 +181,13 @@ function NotesModule() {
         {selectedNote ? (
           <div>
             <div className="flex items-start justify-between gap-3">
-              <input className="text-2xl font-semibold bg-transparent outline-none w-full display-serif" value={selectedNote.title} onChange={e=>updateNote(selectedNote.id, { title: e.target.value })} />
+              <input className="text-2xl font-semibold bg-transparent outline-none w-full display-serif" value={draftTitle} onChange={e=>setDraftTitle(e.target.value)} onBlur={()=>{ if (draftTitle !== selectedNote.title) void updateNote(selectedNote.id, { title: draftTitle }); }} aria-label="Note title" />
               <div className="flex gap-1">
                 <button className="btn btn-ghost btn-sm" onClick={()=>updateNote(selectedNote.id, { pinned: !selectedNote.pinned })}>{selectedNote.pinned?"Unpin":"Pin"}</button>
                 <button className="btn btn-ghost btn-sm text-red-600" onClick={()=>{ deleteNote(selectedNote.id); setSelected(null); }}><Trash2 size={15}/></button>
               </div>
             </div>
-            <textarea className="mt-4 w-full min-h-[320px] bg-transparent outline-none resize-y text-[15px] leading-7 text-[var(--ink)]" value={selectedNote.body} onChange={e=>updateNote(selectedNote.id, { body: e.target.value })} placeholder="Write your note..." />
+            <textarea className="mt-4 w-full min-h-[320px] bg-transparent outline-none resize-y text-[15px] leading-7 text-[var(--ink)]" value={draftBody} onChange={e=>setDraftBody(e.target.value)} onBlur={()=>{ if (draftBody !== selectedNote.body) void updateNote(selectedNote.id, { body: draftBody }); }} placeholder="Write your note..." aria-label="Note content" />
             <p className="mt-4 text-xs text-[var(--muted)]">Saved locally Â· synced when available.</p>
           </div>
         ) : (
