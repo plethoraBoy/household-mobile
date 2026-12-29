@@ -229,6 +229,22 @@ export async function createBill(input: unknown, actorName = "You") {
   await log(bill.householdId, { actorName, action: "created", entityType: "bill", entityId: bill.id, entityLabel: bill.name, summary: `Added bill "${bill.name}"` });
   return bill;
 }
+export async function updateBill(id: string, patch: Partial<Bill>, actorName = "You") {
+  const existing = await db.bills.get(id);
+  if (!existing) throw new Error("Bill not found");
+  const next: Bill = {
+    ...existing,
+    ...patch,
+    status: patch.dueDate ? computeBillStatus(patch.dueDate, existing.status === "paid") : existing.status,
+    updatedAt: nowIso(),
+    version: existing.version + 1,
+  };
+  await db.bills.put(next);
+  await enqueueSync({ householdId: next.householdId, entityType: "bill", entityId: id, operation: "update", payload: next, baseVersion: existing.version, operationVersion: next.version });
+  await log(next.householdId, { actorName, action: "updated", entityType: "bill", entityId: id, entityLabel: next.name, summary: `Updated bill "${next.name}"` });
+  return next;
+}
+
 export function computeBillStatus(dueDate: string, paid: boolean): Bill["status"] {
   if (paid) return "paid";
   const today = new Date(); today.setHours(0,0,0,0);
