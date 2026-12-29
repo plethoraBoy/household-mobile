@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useMemo } from "react";
+import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, DEFAULT_HOUSEHOLD_ID } from "@/lib/db";
 import { useAppStore } from "@/store/useAppStore";
@@ -13,6 +13,12 @@ import { Button } from "@heroui/react";
 
 export function TodayView() {
   const { selectedMemberId, setSelectedMemberId, openModal, setComposerDraft, prefs } = useAppStore();
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    const initial = setTimeout(() => setNow(Date.now()), 0);
+    const interval = setInterval(() => setNow(Date.now()), 60_000);
+    return () => { clearTimeout(initial); clearInterval(interval); };
+  }, []);
   const members = useLiveQuery(() => db.members.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
   const household = useLiveQuery(() => db.households.get(DEFAULT_HOUSEHOLD_ID), []);
   const events = useLiveQuery(() => db.events.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
@@ -23,28 +29,25 @@ export function TodayView() {
 
   const currency = household?.currency || "INR";
   const locale = prefs.locale || "en-IN";
-  const today = new Date();
-  const todayStr = todayKey(today);
+  const today = new Date(now || 0);
+  const todayStr = now ? todayKey(today) : "";
+  const tomorrowStr = now ? todayKey(new Date(now + 86_400_000)) : "";
 
-  const filteredEvents = useMemo(() => {
-    return events
-      .filter(e => !e.deletedAt)
-      .filter(e => isSameDay(new Date(e.start), today))
-      .filter(e => selectedMemberId === "all" ? true : e.assigneeIds.includes(selectedMemberId))
-      .sort((a,b) => a.start.localeCompare(b.start));
-  }, [events, selectedMemberId]);
+  const filteredEvents = events
+    .filter(e => !e.deletedAt)
+    .filter(e => isSameDay(new Date(e.start), today))
+    .filter(e => selectedMemberId === "all" ? true : e.assigneeIds.includes(selectedMemberId))
+    .sort((a,b) => a.start.localeCompare(b.start));
 
-  const nextEvent = filteredEvents.find(e => new Date(e.end).getTime() >= Date.now()) || filteredEvents[0];
+  const nextEvent = filteredEvents.find(e => new Date(e.end).getTime() >= now) || filteredEvents[0];
 
-  const todaysChores = useMemo(() => {
-    return chores
-      .filter(c => !c.deletedAt)
-      .filter(c => c.dueDate === todayStr || (c.status !== "done" && c.dueDate && c.dueDate < todayStr))
-      .filter(c => selectedMemberId === "all" ? true : c.assigneeIds.includes(selectedMemberId))
-      .sort((a,b) => (a.status === "done" ? 1 : 0) - (b.status === "done" ? 1 : 0));
-  }, [chores, selectedMemberId, todayStr]);
+  const todaysChores = chores
+    .filter(c => !c.deletedAt)
+    .filter(c => c.dueDate === todayStr || (c.status !== "done" && c.dueDate && c.dueDate < todayStr))
+    .filter(c => selectedMemberId === "all" ? true : c.assigneeIds.includes(selectedMemberId))
+    .sort((a,b) => (a.status === "done" ? 1 : 0) - (b.status === "done" ? 1 : 0));
 
-  const tomorrowChores = chores.filter(c => !c.deletedAt && c.dueDate === todayKey(new Date(Date.now()+86400000)) && c.status !== "done");
+  const tomorrowChores = chores.filter(c => !c.deletedAt && c.dueDate === tomorrowStr && c.status !== "done");
 
   const activeShopping = shopping.filter(s => !s.deletedAt && !s.bought);
   const latestShopper = activeShopping[activeShopping.length - 1]?.addedBy;
