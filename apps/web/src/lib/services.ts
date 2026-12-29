@@ -265,11 +265,13 @@ export async function upsertBudget(data: { category: string; month: string; limi
     const next = { ...existing, limitMinor: data.limitMinor, updatedAt: nowIso(), version: existing.version + 1 };
     await db.budgets.put(next);
     await enqueueSync({ householdId, entityType: "budget", entityId: next.id, operation: "update", payload: next, baseVersion: existing.version, operationVersion: next.version });
+    await log(householdId, { actorName: "You", action: "updated", entityType: "budget", entityId: next.id, entityLabel: next.category, summary: `Updated ${next.category} budget` });
     return next;
   }
   const row: Budget = { ...base(householdId), category: data.category, month: data.month, limitMinor: data.limitMinor, currency: data.currency, spentMinor: 0 };
   await db.budgets.put(row);
   await enqueueSync({ householdId, entityType: "budget", entityId: row.id, operation: "create", payload: row, baseVersion: 0, operationVersion: 1 });
+  await log(householdId, { actorName: "You", action: "created", entityType: "budget", entityId: row.id, entityLabel: row.category, summary: `Created ${row.category} budget` });
   return row;
 }
 export async function recalcBudgetSpent(householdId = DEFAULT_HOUSEHOLD_ID) {
@@ -288,6 +290,7 @@ export async function createSavingsPlan(data: { name: string; targetMinor: numbe
   const row: SavingsPlan = { ...base(DEFAULT_HOUSEHOLD_ID), name: data.name, targetMinor: data.targetMinor, currentMinor: 0, currency: data.currency, deadline: data.deadline ?? null, color: data.color || "#DCE6F7", contributions: [] };
   await db.savings.put(row);
   await enqueueSync({ householdId: row.householdId, entityType: "savings_plan", entityId: row.id, operation: "create", payload: row, baseVersion: 0, operationVersion: 1 });
+  await log(row.householdId, { actorName: "You", action: "created", entityType: "savings_plan", entityId: row.id, entityLabel: row.name, summary: `Created savings goal "${row.name}"` });
   return row;
 }
 export async function contributeSavings(id: string, amountMinor: number, memberId?: string, note?: string) {
@@ -296,6 +299,7 @@ export async function contributeSavings(id: string, amountMinor: number, memberI
   const next: SavingsPlan = { ...existing, currentMinor: existing.currentMinor + amountMinor, contributions: [...existing.contributions, contrib], updatedAt: nowIso(), version: existing.version + 1 };
   await db.savings.put(next);
   await enqueueSync({ householdId: next.householdId, entityType: "savings_plan", entityId: id, operation: "update", payload: next, baseVersion: existing.version, operationVersion: next.version });
+  await log(next.householdId, { actorName: "You", action: "updated", entityType: "savings_plan", entityId: id, entityLabel: next.name, summary: `Added a savings contribution to "${next.name}"` });
   return next;
 }
 
@@ -313,12 +317,14 @@ export async function updateTrip(id: string, patch: Partial<Trip>) {
   const next = { ...existing, ...patch, updatedAt: nowIso(), version: existing.version + 1 };
   await db.trips.put(next);
   await enqueueSync({ householdId: next.householdId, entityType: "trip", entityId: id, operation: "update", payload: next, baseVersion: existing.version, operationVersion: next.version });
+  await log(next.householdId, { actorName: "You", action: "updated", entityType: "trip", entityId: id, entityLabel: next.name, summary: `Updated trip "${next.name}"` });
   return next;
 }
 export async function deleteTrip(id: string) {
   const existing = await db.trips.get(id); if (!existing) return;
   await db.trips.put({ ...existing, deletedAt: nowIso(), updatedAt: nowIso(), version: existing.version + 1 });
   await enqueueSync({ householdId: existing.householdId, entityType: "trip", entityId: id, operation: "delete", payload: { id }, baseVersion: existing.version, operationVersion: existing.version + 1 });
+  await log(existing.householdId, { actorName: "You", action: "deleted", entityType: "trip", entityId: id, entityLabel: existing.name, summary: `Deleted trip "${existing.name}"` });
 }
 
 export async function listTickets(householdId = DEFAULT_HOUSEHOLD_ID) { return (await db.tickets.where("householdId").equals(householdId).toArray()).filter(t => !t.deletedAt); }
@@ -326,15 +332,23 @@ export async function createTicket(data: Omit<Ticket, "id"|"householdId"|"create
   const row: Ticket = { ...base(DEFAULT_HOUSEHOLD_ID), ...data };
   await db.tickets.put(row);
   await enqueueSync({ householdId: row.householdId, entityType: "ticket", entityId: row.id, operation: "create", payload: row, baseVersion: 0, operationVersion: 1 });
+  await log(row.householdId, { actorName: "You", action: "created", entityType: "ticket", entityId: row.id, entityLabel: row.title, summary: `Saved ticket "${row.title}"` });
   return row;
 }
-export async function deleteTicket(id: string) { const e = await db.tickets.get(id); if (!e) return; await db.tickets.put({ ...e, deletedAt: nowIso(), updatedAt: nowIso(), version: e.version+1 }); }
+export async function deleteTicket(id: string) {
+  const existing = await db.tickets.get(id); if (!existing) return;
+  const next = { ...existing, deletedAt: nowIso(), updatedAt: nowIso(), version: existing.version + 1 };
+  await db.tickets.put(next);
+  await enqueueSync({ householdId: existing.householdId, entityType: "ticket", entityId: id, operation: "delete", payload: { id }, baseVersion: existing.version, operationVersion: next.version });
+  await log(existing.householdId, { actorName: "You", action: "deleted", entityType: "ticket", entityId: id, entityLabel: existing.title, summary: `Deleted ticket "${existing.title}"` });
+}
 
 export async function listPackages(householdId = DEFAULT_HOUSEHOLD_ID) { return (await db.packages.where("householdId").equals(householdId).toArray()).filter(p => !p.deletedAt); }
 export async function createPackage(data: Omit<Package, "id"|"householdId"|"createdAt"|"updatedAt"|"version"|"deletedAt">) {
   const row: Package = { ...base(DEFAULT_HOUSEHOLD_ID), ...data };
   await db.packages.put(row);
   await enqueueSync({ householdId: row.householdId, entityType: "package", entityId: row.id, operation: "create", payload: row, baseVersion: 0, operationVersion: 1 });
+  await log(row.householdId, { actorName: "You", action: "created", entityType: "package", entityId: row.id, entityLabel: row.name, summary: `Added package "${row.name}"` });
   return row;
 }
 export async function updatePackage(id: string, patch: Partial<Package>) {
@@ -342,9 +356,16 @@ export async function updatePackage(id: string, patch: Partial<Package>) {
   const next = { ...existing, ...patch, updatedAt: nowIso(), version: existing.version + 1 };
   await db.packages.put(next);
   await enqueueSync({ householdId: next.householdId, entityType: "package", entityId: id, operation: "update", payload: next, baseVersion: existing.version, operationVersion: next.version });
+  await log(next.householdId, { actorName: "You", action: "updated", entityType: "package", entityId: id, entityLabel: next.name, summary: `Updated package "${next.name}"` });
   return next;
 }
-export async function deletePackage(id: string) { const e = await db.packages.get(id); if (!e) return; await db.packages.put({ ...e, deletedAt: nowIso(), updatedAt: nowIso(), version: e.version+1 }); }
+export async function deletePackage(id: string) {
+  const existing = await db.packages.get(id); if (!existing) return;
+  const next = { ...existing, deletedAt: nowIso(), updatedAt: nowIso(), version: existing.version + 1 };
+  await db.packages.put(next);
+  await enqueueSync({ householdId: existing.householdId, entityType: "package", entityId: id, operation: "delete", payload: { id }, baseVersion: existing.version, operationVersion: next.version });
+  await log(existing.householdId, { actorName: "You", action: "deleted", entityType: "package", entityId: id, entityLabel: existing.name, summary: `Deleted package "${existing.name}"` });
+}
 
 export async function listActivity(householdId = DEFAULT_HOUSEHOLD_ID, limit = 100) {
   const rows = await db.activity.where("householdId").equals(householdId).reverse().sortBy("createdAt");
