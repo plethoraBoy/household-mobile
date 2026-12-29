@@ -255,6 +255,14 @@ body::before {
   --good: #75D6A5;
   --warn: #F2C66D;
   --danger: #FF938A;
+  /* HeroUI semantic theme tokens */
+  --background: #10151D;
+  --foreground: #F4F7FB;
+  --surface-secondary: #202C3A;
+  --accent-foreground: #101827;
+  --border: #344253;
+  --field-background: #202C3A;
+  --field-border: #455569;
 }
 html { scroll-behavior: smooth; }
 body {
