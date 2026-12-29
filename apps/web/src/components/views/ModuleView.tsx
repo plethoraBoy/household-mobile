@@ -214,7 +214,7 @@ function MoneyModule() {
   const household = useLiveQuery(() => db.households.get(DEFAULT_HOUSEHOLD_ID), []);
   const { prefs } = useAppStore();
   const currency = household?.currency || "INR"; const locale = prefs.locale || "en-IN";
-  const [type, setType] = useState<"expense"|"income">("expense");
+  const [type, setType] = useState<"expense"|"income"|"transfer">("expense");
   const [amount, setAmount] = useState(""); const [category, setCategory] = useState("Groceries"); const [desc, setDesc] = useState(""); const [date, setDate] = useState(new Date().toISOString().slice(0,10)); const [memberId, setMemberId] = useState("");
   const [q, setQ] = useState(""); const [editingId, setEditingId] = useState<string | null>(null);
   const allTransactions = txs.filter(t=>!t.deletedAt);
@@ -246,7 +246,7 @@ function MoneyModule() {
         <div className="card p-5">
           <h3 className="font-semibold mb-4">{editingId ? "Edit transaction" : "Log transaction"}</h3>
           <form onSubmit={add} className="space-y-3">
-            <div className="flex gap-2">{(["expense","income"] as const).map(t => <button type="button" key={t} onClick={()=>setType(t)} className={cn("px-4 py-2 rounded-full text-sm font-semibold border", type===t?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")}>{t[0].toUpperCase()+t.slice(1)}</button>)}</div>
+            <div className="flex gap-2">{(["expense","income","transfer"] as const).map(t => <button type="button" key={t} onClick={()=>setType(t)} className={cn("px-4 py-2 rounded-full text-sm font-semibold border", type===t?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")}>{t[0].toUpperCase()+t.slice(1)}</button>)}</div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="Amount"><Input variant="secondary" className="input" type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0.00" required /></Field>
               <Field label="Date"><Input variant="secondary" className="input" type="date" value={date} onChange={e=>setDate(e.target.value)} required /></Field>
@@ -584,7 +584,8 @@ function PackagesModule() {
   }
   async function advance(p: typeof list[number]) {
     const order = ["ordered","shipped","in_transit","out_for_delivery","delivered"] as const;
-    const idx = Math.max(0, order.indexOf(p.status));
+    const currentStatus = p.status === "delayed" ? "in_transit" : p.status;
+    const idx = Math.max(0, order.indexOf(currentStatus as typeof order[number]));
     const next = order[Math.min(order.length-1, idx+1)];
     await updatePackage(p.id, { status: next, trackingHistory: [...(p.trackingHistory||[]), { status: next.replace(/_/g," "), at: new Date().toISOString() }] });
   }
