@@ -9,7 +9,7 @@ import { cn, relativeDay } from "@/lib/utils";
 import {
   createChore, toggleChore, deleteChore, createShoppingItem, toggleShoppingItem, deleteShoppingItem,
   createNote, updateNote, deleteNote, createTransaction, deleteTransaction, createBill, updateBill, markBillPaid, deleteBill,
-  upsertBudget, createSavingsPlan, contributeSavings, createTrip, deleteTrip, createTicket, deleteTicket,
+  upsertBudget, createSavingsPlan, contributeSavings, createTrip, deleteTrip, createTicket, updateTicket, deleteTicket,
   createPackage, updatePackage, deletePackage, createRecipe, deleteRecipe, updateTrip, listActivity
 } from "@/lib/services";
 import { Plus, Trash2, CheckCircle2, Circle, Search, ChevronRight, TrendingUp, PiggyBank, Plane, Ticket as TicketIcon, Package as PackageIcon, StickyNote, ChefHat, Wallet, Receipt, CalendarDays, ShoppingCart, CheckSquare, Activity, ArrowLeft, Pencil } from "lucide-react";
@@ -489,23 +489,35 @@ function TripsModule() {
 function TicketsModule() {
   const tickets = useLiveQuery(() => db.tickets.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
   const [title, setTitle] = useState(""); const [type, setType] = useState<"flight"|"train"|"bus"|"event"|"other">("flight"); const [reference, setReference] = useState(""); const [dateTime, setDateTime] = useState(""); const [location, setLocation] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
   const list = tickets.filter(t=>!t.deletedAt).sort((a,b)=>(a.dateTime||"").localeCompare(b.dateTime||""));
-  async function add(e: React.FormEvent){ e.preventDefault(); if(!title.trim()) return; await createTicket({ title:title.trim(), type, reference:reference||undefined, dateTime:dateTime||undefined, location:location||undefined, details:"" }); setTitle(""); setReference(""); setDateTime(""); setLocation(""); }
+  function resetForm() { setEditingId(null); setTitle(""); setType("flight"); setReference(""); setDateTime(""); setLocation(""); }
+  function editTicket(t: typeof list[number]) { setEditingId(t.id); setTitle(t.title); setType(t.type); setReference(t.reference || ""); setDateTime(t.dateTime || ""); setLocation(t.location || ""); }
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) return;
+    const data = { title: title.trim(), type, reference: reference.trim() || undefined, dateTime: dateTime || undefined, location: location.trim() || undefined };
+    if (editingId) await updateTicket(editingId, data); else await createTicket({ ...data, details: "" });
+    resetForm();
+  }
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[0.9fr_1.1fr] gap-6">
       <div className="card p-5">
-        <h3 className="font-semibold mb-4">Save ticket</h3>
+        <h3 className="font-semibold mb-4">{editingId ? "Edit ticket" : "Save ticket"}</h3>
         <form onSubmit={add} className="space-y-3">
-          <Field label="Title"><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Mumbai â†’ Goa" /></Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Type"><select className="input" value={type} onChange={e=>setType(e.target.value as any)}>{["flight","train","bus","event","other"].map(t=><option key={t} value={t}>{t}</option>)}</select></Field>
+          <Field label="Title"><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Mumbai → Goa" required /></Field>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="Type"><select className="input" value={type} onChange={e=>setType(e.target.value as typeof type)}>{["flight","train","bus","event","other"].map(t=><option key={t} value={t}>{t}</option>)}</select></Field>
             <Field label="Reference"><Input variant="secondary" className="input" value={reference} onChange={e=>setReference(e.target.value)} placeholder="PNR / booking ref" /></Field>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Date & time"><Input variant="secondary" className="input" type="datetime-local" value={dateTime} onChange={e=>setDateTime(e.target.value)} /></Field>
             <Field label="Location"><Input variant="secondary" className="input" value={location} onChange={e=>setLocation(e.target.value)} placeholder="Station / venue" /></Field>
           </div>
-          <button className="btn btn-primary w-full" type="submit"><Plus size={16}/> Save ticket</button>
+          <div className="flex gap-2">
+            <button className="btn btn-primary flex-1" type="submit"><Plus size={16}/> {editingId ? "Save changes" : "Save ticket"}</button>
+            {editingId && <button className="btn btn-ghost" type="button" onClick={resetForm}>Cancel</button>}
+          </div>
         </form>
       </div>
       <div className="card p-5">
@@ -514,12 +526,15 @@ function TicketsModule() {
           {list.length===0 && <Empty title="No tickets saved" hint="Keep travel and event tickets handy for the whole household." />}
           {list.map(t => (
             <div key={t.id} className="p-4 rounded-2xl border border-[var(--line)] bg-white/40 flex items-start justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2"><span className="badge uppercase">{t.type}</span><p className="font-medium">{t.title}</p></div>
-                <p className="text-sm text-[var(--muted)] mt-1">{t.reference ? `Ref: ${t.reference}` : "No reference"} {t.location ? `Â· ${t.location}`:""}</p>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 flex-wrap"><span className="badge uppercase">{t.type}</span><p className="font-medium">{t.title}</p></div>
+                <p className="text-sm text-[var(--muted)] mt-1">{t.reference ? "Ref: " + t.reference : "No reference"} {t.location ? "· " + t.location : ""}</p>
                 {t.dateTime && <p className="text-xs text-[var(--muted)] mt-1">{new Date(t.dateTime).toLocaleString()}</p>}
               </div>
-              <button className="btn btn-ghost btn-sm !px-2 text-[var(--muted)]" onClick={()=>deleteTicket(t.id)}><Trash2 size={15}/></button>
+              <div className="flex items-center gap-1">
+                <button className="btn btn-ghost btn-sm !px-2" onClick={()=>editTicket(t)} aria-label={"Edit " + t.title} title="Edit ticket"><Pencil size={15}/></button>
+                <button className="btn btn-ghost btn-sm !px-2 text-[var(--muted)]" onClick={()=>deleteTicket(t.id)} aria-label={"Delete " + t.title}><Trash2 size={15}/></button>
+              </div>
             </div>
           ))}
         </div>
@@ -527,7 +542,6 @@ function TicketsModule() {
     </div>
   );
 }
-
 function PackagesModule() {
   const pkgs = useLiveQuery(() => db.packages.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
   const [name, setName] = useState(""); const [carrier, setCarrier] = useState(""); const [trackingNumber, setTrackingNumber] = useState(""); const [eta, setEta] = useState("");
