@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, DEFAULT_HOUSEHOLD_ID, getMeta, setMeta, SESSION_KEY } from "@/lib/db";
 import { seedDemoData } from "@/lib/seed";
@@ -32,6 +32,7 @@ export function AppShell() {
   const [syncing, setSyncing] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const onboardingCompletedRef = useRef(false);
 
   const household = useLiveQuery(() => db.households.get(DEFAULT_HOUSEHOLD_ID), []);
   const members = useLiveQuery(() => db.members.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) as Member[] | undefined;
@@ -46,7 +47,7 @@ export function AppShell() {
       if (!session) await setMeta(SESSION_KEY, { signedIn: false, localMode: true, memberId: "m_you", householdId: DEFAULT_HOUSEHOLD_ID });
       const onboardingDone = await getMeta<boolean>("onboarding_completed");
       // Show onboarding for first-time users (no completed flag). Returning users skip.
-      setShowOnboarding(!onboardingDone);
+      if (!onboardingCompletedRef.current) setShowOnboarding(!onboardingDone);
       setReady(true);
       const s = await getSyncStatus(DEFAULT_HOUSEHOLD_ID);
       setSyncState(s);
@@ -113,7 +114,7 @@ export function AppShell() {
   const currentMember = members?.find(m => m.isYou) || members?.[0];
 
   if (ready && showOnboarding) {
-    return <OnboardingWizard onDone={() => { setShowOnboarding(false); setActiveView("today"); }} />;
+    return <OnboardingWizard onDone={() => { onboardingCompletedRef.current = true; setShowOnboarding(false); setActiveView("today"); }} />;
   }
 
   return (
