@@ -18,10 +18,10 @@ const COLORS = [
 ];
 
 const CURRENCIES = [
-  { code: "INR", label: "â‚¹ Indian rupee", symbol: "â‚¹" },
+  { code: "INR", label: "₹ Indian rupee", symbol: "₹" },
   { code: "USD", label: "$ US dollar", symbol: "$" },
-  { code: "EUR", label: "â‚¬ Euro", symbol: "â‚¬" },
-  { code: "GBP", label: "Â£ British pound", symbol: "Â£" },
+  { code: "EUR", label: "€ Euro", symbol: "€" },
+  { code: "GBP", label: "£ British pound", symbol: "£" },
   { code: "AUD", label: "A$ Australian dollar", symbol: "A$" },
   { code: "CAD", label: "C$ Canadian dollar", symbol: "C$" },
 ];
@@ -83,7 +83,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
     setMeta("onboarding_draft", { name, color, houseName, currency, units, income, rent, dueDay, chores, choreDays, shopping, customNav }).catch(()=>{});
   }, [name,color,houseName,currency,units,income,rent,dueDay,chores,choreDays,shopping,customNav]);
 
-  const symbol = CURRENCIES.find(c=>c.code===currency)?.symbol || "â‚¹";
+  const symbol = CURRENCIES.find(c=>c.code===currency)?.symbol || "₹";
   const initial = (name.trim()[0] || "R").toUpperCase();
 
   function toggleChore(item: string) {
@@ -343,7 +343,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
                 <p className="mt-4 text-lg text-white/65 max-w-lg">Your house is ready. Add the rest whenever you like.</p>
               </div>
               <div className="space-y-3">
-                <SummaryCard label="RENT" value={rent ? `${symbol}${Number(rent.replace(/,/g,"")||0).toLocaleString("en-IN")} Â· due ${dueDay}` : "Not added yet"} sub={rent ? "Added to Bills" : "Add it in Money"} onClick={()=>setStep(2)} />
+                <SummaryCard label="RENT" value={rent ? `${symbol}${Number(rent.replace(/,/g,"")||0).toLocaleString("en-IN")} · due ${dueDay}` : "Not added yet"} sub={rent ? "Added to Bills" : "Add it in Money"} onClick={()=>setStep(2)} />
                 <SummaryCard label="CHORES" value={chores.length > 0 ? `${chores.length} chores` : "Not added yet"} sub={chores.length > 0 ? chores.slice(0,3).join(", ") + (chores.length>3?"â€¦":"") : "Add who does what"} onClick={()=>setStep(3)} />
                 <SummaryCard label="SHOPPING LIST" value={shopping.length > 0 ? `${shopping.length} items` : "Not added yet"} sub={shopping.length > 0 ? shopping.slice(0,3).join(", ") + (shopping.length>3?"â€¦":"") : "Add what you need"} onClick={()=>setStep(4)} />
               </div>
