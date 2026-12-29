@@ -216,6 +216,7 @@ export async function createTransaction(input: unknown, actorName = "You") {
   await db.transactions.put(tx);
   await enqueueSync({ householdId: tx.householdId, entityType: "transaction", entityId: tx.id, operation: "create", payload: tx, baseVersion: 0, operationVersion: 1 });
   await log(tx.householdId, { actorName, action: "created", entityType: "transaction", entityId: tx.id, entityLabel: tx.description, summary: `Logged ${tx.type} "${tx.description}"` });
+  await recalcBudgetSpent(tx.householdId);
   return tx;
 }
 export async function updateTransaction(id: string, patch: Partial<Transaction>, actorName = "You") {
@@ -225,6 +226,7 @@ export async function updateTransaction(id: string, patch: Partial<Transaction>,
   await db.transactions.put(next);
   await enqueueSync({ householdId: next.householdId, entityType: "transaction", entityId: id, operation: "update", payload: next, baseVersion: existing.version, operationVersion: next.version });
   await log(next.householdId, { actorName, action: "updated", entityType: "transaction", entityId: id, entityLabel: next.description, summary: `Updated transaction "${next.description}"` });
+  await recalcBudgetSpent(next.householdId);
   return next;
 }
 export async function deleteTransaction(id: string, actorName="You") {
@@ -232,6 +234,7 @@ export async function deleteTransaction(id: string, actorName="You") {
   await db.transactions.put({ ...existing, deletedAt: nowIso(), updatedAt: nowIso(), version: existing.version + 1 });
   await enqueueSync({ householdId: existing.householdId, entityType: "transaction", entityId: id, operation: "delete", payload: { id }, baseVersion: existing.version, operationVersion: existing.version + 1 });
   await log(existing.householdId, { actorName, action: "deleted", entityType: "transaction", entityId: id, entityLabel: existing.description, summary: `Deleted transaction "${existing.description}"` });
+  await recalcBudgetSpent(existing.householdId);
 }
 
 // Bills
