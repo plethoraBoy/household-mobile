@@ -7,6 +7,7 @@ import { useAppStore } from "@/store/useAppStore";
 import { toggleChore, updateChore, toggleShoppingItem, markBillPaid, createChore } from "@/lib/services";
 import { cn } from "@/lib/utils";
 import { Plus, GripVertical, WifiOff, RefreshCw } from "lucide-react";
+import { Input } from "@heroui/react";
 
 type ColumnId = "inbox" | "scheduled" | "in_progress" | "waiting" | "done";
 const COLUMNS: { id: ColumnId; label: string; hint: string }[] = [
@@ -93,12 +94,12 @@ export function BoardView() {
             {typeof navigator !== "undefined" && !navigator.onLine ? <WifiOff size={14}/> : <RefreshCw size={14}/>}
             {typeof navigator !== "undefined" && !navigator.onLine ? "Offline · Local mode" : "Local-first · Sync ready"}
           </div>
-          <input className="input !w-52 !py-2 text-sm" placeholder="Filter cards..." value={filter} onChange={e=>setFilter(e.target.value)} />
+          <Input variant="secondary" className="input !w-52 !py-2 text-sm" placeholder="Filter cards..." value={filter} onChange={e=>setFilter(e.target.value)} />
         </div>
       </div>
 
       <form onSubmit={quickAddCard} className="card p-4 flex gap-3 items-center">
-        <input className="input flex-1" placeholder="Quick add a task to inbox..." value={quickAdd} onChange={e=>setQuickAdd(e.target.value)} />
+        <Input variant="secondary" className="input flex-1" placeholder="Quick add a task to inbox..." value={quickAdd} onChange={e=>setQuickAdd(e.target.value)} />
         <button className="btn btn-primary" type="submit"><Plus size={16}/> Add</button>
       </form>
 
