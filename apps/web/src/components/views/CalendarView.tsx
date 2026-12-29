@@ -95,8 +95,8 @@ export function CalendarView() {
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center gap-1 bg-white/60 border border-[var(--line)] rounded-full p-1">
-            <button onClick={() => setMode("three")} className={cn("px-3 py-2 rounded-full text-xs font-semibold", mode==="three" ? "bg-[#1A1A1D] text-white":"text-[var(--muted)]")}>3 days</button>
-            <button onClick={() => setMode("week")} className={cn("px-3 py-2 rounded-full text-xs font-semibold", mode==="week" ? "bg-[#1A1A1D] text-white":"text-[var(--muted)]")}>Week</button>
+            <button onClick={() => setMode("three")} className={cn("px-3 py-2 rounded-full text-xs font-semibold", mode==="three" ? "bg-[var(--accent)] text-[var(--accent-contrast)]":"text-[var(--muted)]")}>3 days</button>
+            <button onClick={() => setMode("week")} className={cn("px-3 py-2 rounded-full text-xs font-semibold", mode==="week" ? "bg-[var(--accent)] text-[var(--accent-contrast)]":"text-[var(--muted)]")}>Week</button>
           </div>
           <div className="flex items-center gap-1 bg-white/60 border border-[var(--line)] rounded-full p-1">
             <button className="btn btn-ghost btn-sm !px-2" onClick={prev} aria-label="Previous"><ChevronLeft size={16}/></button>
@@ -104,7 +104,7 @@ export function CalendarView() {
             <button className="btn btn-ghost btn-sm !px-2" onClick={next} aria-label="Next"><ChevronRight size={16}/></button>
           </div>
           <div className="flex items-center gap-1">
-            <button onClick={() => setSelectedMemberId("all")} className={cn("h-9 px-3 rounded-full text-xs font-bold border", selectedMemberId==="all"?"bg-[#1A1A1D] text-white border-[#1A1A1D]":"bg-white/60 border-[var(--line)] text-[var(--muted)]")}>All</button>
+            <button onClick={() => setSelectedMemberId("all")} className={cn("h-9 px-3 rounded-full text-xs font-bold border", selectedMemberId==="all"?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)] text-[var(--muted)]")}>All</button>
             {members.map(m => (
               <button key={m.id} onClick={() => setSelectedMemberId(m.id)} className={cn("h-9 w-9 rounded-full text-[11px] font-bold border-2 transition-all", selectedMemberId===m.id?"ring-2 ring-[var(--ink)] ring-offset-1":"opacity-80 hover:opacity-100")} style={{backgroundColor:m.color, color:"white", borderColor:"white"}} title={m.name}>{m.initials}</button>
             ))}
@@ -155,7 +155,7 @@ export function CalendarView() {
                 <div key={day.toISOString()} className="p-4 border-l border-[var(--line)]">
                   <p className="text-xs font-semibold tracking-wide text-[var(--muted)] uppercase">{formatShortDay(day)}</p>
                   <div className="mt-1 flex items-center gap-2">
-                    <span className={cn("text-2xl font-semibold tabular-nums", isToday && "bg-[#1A1A1D] text-white h-10 w-10 rounded-full inline-flex items-center justify-center")}>{day.getDate()}</span>
+                    <span className={cn("text-2xl font-semibold tabular-nums", isToday && "bg-[var(--accent)] text-[var(--accent-contrast)] h-10 w-10 rounded-full inline-flex items-center justify-center")}>{day.getDate()}</span>
                     {isToday && <span className="text-xs text-[var(--muted)]">Today</span>}
                   </div>
                 </div>
