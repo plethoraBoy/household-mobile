@@ -249,7 +249,7 @@ function BackupModal() {
   async function doExport() {
     if (passphrase.length < 8) { setStatus("Use a passphrase of at least 8 characters."); return; }
     setBusy(true); setStatus("");
-    try { await exportBackup(passphrase); setStatus("Backup exported. Keep your passphrase safe â€” it cannot be recovered."); }
+    try { await exportBackup(passphrase); setStatus("Backup exported. Keep your passphrase safe — it cannot be recovered."); }
     catch(e:any){ setStatus(`Export failed: ${e?.message||"unknown error"}`); }
     finally { setBusy(false); }
   }
