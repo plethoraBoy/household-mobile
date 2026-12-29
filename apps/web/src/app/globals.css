@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "@heroui/styles";
 @config "../../tailwind.config.ts";
+@custom-variant dark (&:is(.dark *));
 
 :root {
   --bg: #FBF7F4;
@@ -289,4 +290,22 @@ button { -webkit-tap-highlight-color: transparent; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+}
+
+/* Keep legacy utility-based screens readable in both themes during migration. */
+.dark [class*="bg-white/"] {
+  background-color: color-mix(in srgb, var(--surface) 92%, transparent) !important;
+}
+.dark [class*="text-[#"] {
+  color: var(--ink) !important;
+}
+.dark [class*="border-white/"] {
+  border-color: var(--line) !important;
+}
+.dark [class*="bg-[#F"], .dark [class*="bg-[#E"] {
+  background-color: var(--surface-2) !important;
+}
+.dark .glass {
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  border-color: var(--line);
 }
