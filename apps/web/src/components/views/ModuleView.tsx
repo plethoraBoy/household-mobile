@@ -7,7 +7,7 @@ import { useAppStore, type ModuleId } from "@/store/useAppStore";
 import { formatMoneyMinor, monthKey } from "@household/shared";
 import { cn, relativeDay } from "@/lib/utils";
 import {
-  createChore, toggleChore, deleteChore, createShoppingItem, toggleShoppingItem, deleteShoppingItem,
+  createChore, toggleChore, deleteChore, createShoppingItem, updateShoppingItem, toggleShoppingItem, deleteShoppingItem,
   createNote, updateNote, deleteNote, createTransaction, updateTransaction, deleteTransaction, createBill, updateBill, markBillPaid, deleteBill,
   upsertBudget, createSavingsPlan, contributeSavings, createTrip, deleteTrip, createTicket, updateTicket, deleteTicket,
   createPackage, updatePackage, deletePackage, createRecipe, updateRecipe, deleteRecipe, updateTrip, listActivity
@@ -101,21 +101,33 @@ function ChoresModule() {
 function ShoppingModule() {
   const items = useLiveQuery(() => db.shopping.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
   const [name, setName] = useState(""); const [category, setCategory] = useState("Groceries"); const [quantity, setQuantity] = useState(""); const [q, setQ] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
   const filtered = items.filter(i=>!i.deletedAt).filter(i => i.name.toLowerCase().includes(q.toLowerCase()));
   const groups = Array.from(new Set(filtered.map(i=>i.category || "General")));
-  async function add(e: React.FormEvent){ e.preventDefault(); if(!name.trim()) return; await createShoppingItem({ name:name.trim(), category, quantity: quantity||undefined }); setName(""); setQuantity(""); }
+  function resetForm() { setEditingId(null); setName(""); setCategory("Groceries"); setQuantity(""); }
+  function editItem(item: typeof filtered[number]) { setEditingId(item.id); setName(item.name); setCategory(item.category || "General"); setQuantity(item.quantity || ""); }
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return;
+    const data = { name: name.trim(), category, quantity: quantity.trim() || undefined };
+    if (editingId) await updateShoppingItem(editingId, data); else await createShoppingItem(data);
+    resetForm();
+  }
   const active = filtered.filter(i=>!i.bought);
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[0.9fr_1.1fr] gap-6">
       <div className="card p-5">
-        <h3 className="font-semibold mb-4">Add to list</h3>
+        <h3 className="font-semibold mb-4">{editingId ? "Edit shopping item" : "Add to list"}</h3>
         <form onSubmit={add} className="space-y-3">
-          <Field label="Item"><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Milk" /></Field>
-          <div className="grid grid-cols-2 gap-3">
+          <Field label="Item"><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Milk" required /></Field>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Quantity"><Input variant="secondary" className="input" value={quantity} onChange={e=>setQuantity(e.target.value)} placeholder="2" /></Field>
             <Field label="Category"><select className="input" value={category} onChange={e=>setCategory(e.target.value)}>{["Groceries","Produce","Dairy","Bakery","Household","Personal care","Other"].map(c=><option key={c} value={c}>{c}</option>)}</select></Field>
           </div>
-          <button className="btn btn-primary w-full" type="submit"><Plus size={16}/> Add item</button>
+          <div className="flex gap-2">
+            <button className="btn btn-primary flex-1" type="submit"><Plus size={16}/> {editingId ? "Save changes" : "Add item"}</button>
+            {editingId && <button className="btn btn-ghost" type="button" onClick={resetForm}>Cancel</button>}
+          </div>
         </form>
         <div className="mt-5 p-4 rounded-2xl bg-[#F7F2EE] border border-[var(--line)]">
           <p className="text-sm font-medium">Shopping summary</p>
@@ -133,11 +145,12 @@ function ShoppingModule() {
             <p className="text-xs font-bold uppercase tracking-wide text-[var(--muted)] mb-2">{g}</p>
             <div className="divide-y divide-[var(--line)]">
               {filtered.filter(i=> (i.category||"General")===g).map(item => (
-                <div key={item.id} className="flex items-center gap-3 py-2.5">
-                  <button onClick={()=>toggleShoppingItem(item.id)} className={cn("flex-none", item.bought?"text-green-600":"text-[var(--muted)]")}>{item.bought?<CheckCircle2 size={20}/>:<Circle size={20}/>}</button>
-                  <span className={cn("flex-1", item.bought && "line-through text-[var(--muted)]")}>{item.name} {item.quantity && <span className="text-[var(--muted)]">Â· {item.quantity}{item.unit?` ${item.unit}`:""}</span>}</span>
-                  <span className="text-xs text-[var(--muted)]">{item.addedBy ? `by ${item.addedBy}` : ""}</span>
-                  <button className="btn btn-ghost btn-sm !px-2 text-[var(--muted)]" onClick={()=>deleteShoppingItem(item.id)} aria-label="Delete"><Trash2 size={15}/></button>
+                <div key={item.id} className="flex flex-wrap items-center gap-3 py-2.5">
+                  <button onClick={()=>toggleShoppingItem(item.id)} className={cn("flex-none", item.bought?"text-green-600":"text-[var(--muted)]")} aria-label={item.bought ? "Mark as not bought" : "Mark as bought"}>{item.bought?<CheckCircle2 size={20}/>:<Circle size={20}/>}</button>
+                  <span className={cn("flex-1 min-w-0", item.bought && "line-through text-[var(--muted)]")}>{item.name} {item.quantity && <span className="text-[var(--muted)]">· {item.quantity}{item.unit? " " + item.unit : ""}</span>}</span>
+                  <span className="text-xs text-[var(--muted)]">{item.addedBy ? "by " + item.addedBy : ""}</span>
+                  <button className="btn btn-ghost btn-sm !px-2" onClick={()=>editItem(item)} aria-label={"Edit " + item.name} title="Edit item"><Pencil size={15}/></button>
+                  <button className="btn btn-ghost btn-sm !px-2 text-[var(--muted)]" onClick={()=>deleteShoppingItem(item.id)} aria-label={"Delete " + item.name}><Trash2 size={15}/></button>
                 </div>
               ))}
             </div>
@@ -147,7 +160,6 @@ function ShoppingModule() {
     </div>
   );
 }
-
 function NotesModule() {
   const notes = useLiveQuery(() => db.notes.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
   const [title, setTitle] = useState(""); const [body, setBody] = useState(""); const [selected, setSelected] = useState<string | null>(null);
