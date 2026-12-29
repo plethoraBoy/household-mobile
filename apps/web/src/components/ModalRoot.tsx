@@ -99,7 +99,7 @@ function ShoppingModal() {
   async function save(e: React.FormEvent){ e.preventDefault(); if(!name.trim()) return; await createShoppingItem({ name:name.trim(), category, quantity:quantity||undefined }); closeModal(); }
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Add shopping item</h2>
-    <div><Label>Item</Label><Input variant="secondary" className="input" value={name} onChange={e=>setNameDraft(e.target.value)} placeholder="e.g. Milk" autoFocus /></div>
+    <div><Label>Item</Label><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Milk" autoFocus /></div>
     <div className="grid grid-cols-2 gap-3"><div><Label>Quantity</Label><Input variant="secondary" className="input" value={quantity} onChange={e=>setQuantity(e.target.value)} placeholder="2" /></div><div><Label>Category</Label><select className="input" value={category} onChange={e=>setCategory(e.target.value)}>{["Groceries","Produce","Dairy","Bakery","Household","Personal care","Other"].map(c=><option key={c}>{c}</option>)}</select></div></div>
     <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Add item</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
@@ -204,7 +204,7 @@ function SettingsModal() {
   return (<div className="space-y-5">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Settings</h2>
     <div className="space-y-3">
-      <div><Label>Household name</Label><div className="flex gap-2"><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} /><button className="btn btn-secondary" onClick={saveHousehold}>Save</button></div></div>
+      <div><Label>Household name</Label><div className="flex gap-2"><Input variant="secondary" className="input" value={name} onChange={e=>setNameDraft(e.target.value)} /><button className="btn btn-secondary" onClick={saveHousehold}>Save</button></div></div>
       <div className="flex items-center justify-between gap-4 py-2 border-t border-[var(--line)]">
         <div><p className="font-medium text-sm">Theme</p><p className="text-xs text-[var(--muted)]">Light, dark, or follow system.</p></div>
         <select className="input !w-auto" value={prefs.theme} onChange={e=>{ const theme=e.target.value as any; setPrefs({...prefs, theme}); savePreferences({theme}); }}>
