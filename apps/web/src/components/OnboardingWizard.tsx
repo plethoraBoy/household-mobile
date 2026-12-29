@@ -59,6 +59,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
   const [customShopping, setCustomShopping] = useState("");
   const [customNav, setCustomNav] = useState("money");
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
   useEffect(() => {
     (async () => {
@@ -113,6 +114,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
 
   async function finish() {
     setSaving(true);
+    setSaveError("");
     try {
       // Apply household identity
       await updateHousehold(DEFAULT_HOUSEHOLD_ID, { name: houseName.trim() || "My house", currency });
@@ -162,6 +164,8 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
       await setMeta("onboarding_completed", true);
       await setMeta("onboarding_completed_at", new Date().toISOString());
       onDone();
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "We couldn't finish setting up your household. Please try again.");
     } finally {
       setSaving(false);
     }
