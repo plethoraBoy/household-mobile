@@ -230,6 +230,14 @@ body::before {
   --warn: #946200;
   --danger: #B42318;
   --radius: 18px;
+  /* HeroUI semantic theme tokens */
+  --background: #F7F8FA;
+  --foreground: #17202B;
+  --surface-secondary: #F3F5F8;
+  --accent-foreground: #FFFFFF;
+  --border: #D9E0E8;
+  --field-background: #FFFFFF;
+  --field-border: #D9E0E8;
 }
 .dark {
   color-scheme: dark;
