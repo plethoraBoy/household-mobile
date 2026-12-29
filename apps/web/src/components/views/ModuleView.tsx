@@ -208,9 +208,10 @@ function MoneyModule() {
   const [type, setType] = useState<"expense"|"income">("expense");
   const [amount, setAmount] = useState(""); const [category, setCategory] = useState("Groceries"); const [desc, setDesc] = useState(""); const [date, setDate] = useState(new Date().toISOString().slice(0,10)); const [memberId, setMemberId] = useState("");
   const [q, setQ] = useState(""); const [editingId, setEditingId] = useState<string | null>(null);
-  const list = txs.filter(t=>!t.deletedAt).filter(t => (t.description+" "+t.category).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+  const allTransactions = txs.filter(t=>!t.deletedAt);
+  const list = allTransactions.filter(t => (t.description+" "+t.category).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   const month = monthKey(new Date());
-  const monthTxs = list.filter(t=>monthKey(t.date)===month);
+  const monthTxs = allTransactions.filter(t=>monthKey(t.date)===month);
   const spent = monthTxs.filter(t=>t.type==="expense").reduce((sum,t)=>sum+t.amountMinor,0);
   const income = monthTxs.filter(t=>t.type==="income").reduce((sum,t)=>sum+t.amountMinor,0);
   const mask = (v:string) => prefs.privacyMode ? "••••" : v;
@@ -220,7 +221,8 @@ function MoneyModule() {
     e.preventDefault();
     const minor = Math.round(Number(amount || "0") * 100);
     if (!Number.isFinite(minor) || minor <= 0 || !desc.trim() || !date) return;
-    const data = { type, amountMinor: minor, currency, category, description: desc.trim(), date, memberId: memberId || null };
+    const existingCurrency = editingId ? txs.find(t=>t.id===editingId)?.currency : undefined;
+    const data = { type, amountMinor: minor, currency: existingCurrency || currency, category, description: desc.trim(), date, memberId: memberId || null };
     if (editingId) await updateTransaction(editingId, data); else await createTransaction(data);
     resetForm();
   }
