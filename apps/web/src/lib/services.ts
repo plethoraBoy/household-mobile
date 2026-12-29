@@ -352,6 +352,15 @@ export async function createTicket(data: Omit<Ticket, "id"|"householdId"|"create
   await log(row.householdId, { actorName: "You", action: "created", entityType: "ticket", entityId: row.id, entityLabel: row.title, summary: `Saved ticket "${row.title}"` });
   return row;
 }
+export async function updateTicket(id: string, patch: Partial<Ticket>) {
+  const existing = await db.tickets.get(id);
+  if (!existing) throw new Error("Ticket not found");
+  const next: Ticket = { ...existing, ...patch, updatedAt: nowIso(), version: existing.version + 1 };
+  await db.tickets.put(next);
+  await enqueueSync({ householdId: next.householdId, entityType: "ticket", entityId: id, operation: "update", payload: next, baseVersion: existing.version, operationVersion: next.version });
+  await log(next.householdId, { actorName: "You", action: "updated", entityType: "ticket", entityId: id, entityLabel: next.title, summary: `Updated ticket "${next.title}"` });
+  return next;
+}
 export async function deleteTicket(id: string) {
   const existing = await db.tickets.get(id); if (!existing) return;
   const next = { ...existing, deletedAt: nowIso(), updatedAt: nowIso(), version: existing.version + 1 };
