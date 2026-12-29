@@ -13,6 +13,7 @@ import {
   createPackage, updatePackage, deletePackage, createRecipe, deleteRecipe, listActivity
 } from "@/lib/services";
 import { Plus, Trash2, CheckCircle2, Circle, Search, ChevronRight, TrendingUp, PiggyBank, Plane, Ticket as TicketIcon, Package as PackageIcon, StickyNote, ChefHat, Wallet, Receipt, CalendarDays, ShoppingCart, CheckSquare, Activity, ArrowLeft } from "lucide-react";
+import { Input } from "@heroui/react";
 
 export function ModuleView({ module }: { module: ModuleId }) {
   const { setActiveView } = useAppStore();
@@ -67,9 +68,9 @@ function ChoresModule() {
       <div className="card p-5">
         <h3 className="font-semibold mb-4">Add a chore</h3>
         <form onSubmit={add} className="space-y-3">
-          <Field label="Title"><input className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Vacuum living room" /></Field>
+          <Field label="Title"><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Vacuum living room" /></Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Due date"><input className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} /></Field>
+            <Field label="Due date"><Input variant="secondary" className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} /></Field>
             <Field label="Priority"><select className="input" value={priority} onChange={e=>setPriority(e.target.value as any)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></Field>
           </div>
           <Field label="Assign to"><select className="input" value={assignee} onChange={e=>setAssignee(e.target.value)}><option value="">Anyone</option>{members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></Field>
@@ -109,9 +110,9 @@ function ShoppingModule() {
       <div className="card p-5">
         <h3 className="font-semibold mb-4">Add to list</h3>
         <form onSubmit={add} className="space-y-3">
-          <Field label="Item"><input className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Milk" /></Field>
+          <Field label="Item"><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Milk" /></Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Quantity"><input className="input" value={quantity} onChange={e=>setQuantity(e.target.value)} placeholder="2" /></Field>
+            <Field label="Quantity"><Input variant="secondary" className="input" value={quantity} onChange={e=>setQuantity(e.target.value)} placeholder="2" /></Field>
             <Field label="Category"><select className="input" value={category} onChange={e=>setCategory(e.target.value)}>{["Groceries","Produce","Dairy","Bakery","Household","Personal care","Other"].map(c=><option key={c} value={c}>{c}</option>)}</select></Field>
           </div>
           <button className="btn btn-primary w-full" type="submit"><Plus size={16}/> Add item</button>
@@ -124,7 +125,7 @@ function ShoppingModule() {
       <div className="card p-5">
         <div className="flex items-center justify-between gap-3 mb-4">
           <h3 className="font-semibold">Shopping list</h3>
-          <div className="relative w-48"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" /><input className="input !pl-9 !py-2 text-sm" placeholder="Search" value={q} onChange={e=>setQ(e.target.value)} /></div>
+          <div className="relative w-48"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" /><Input variant="secondary" className="input !pl-9 !py-2 text-sm" placeholder="Search" value={q} onChange={e=>setQ(e.target.value)} /></div>
         </div>
         {filtered.length===0 && <Empty title="List is empty" hint="Add the next thing the house needs." />}
         {groups.map(g => (
@@ -163,7 +164,7 @@ function NotesModule() {
       <div className="card p-5">
         <h3 className="font-semibold mb-4">New note</h3>
         <form onSubmit={add} className="space-y-3">
-          <Field label="Title"><input className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Note title" /></Field>
+          <Field label="Title"><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Note title" /></Field>
           <Field label="Body"><textarea className="input min-h-[140px]" value={body} onChange={e=>setBody(e.target.value)} placeholder="Write something..." /></Field>
           <button className="btn btn-primary w-full" type="submit"><Plus size={16}/> Save note</button>
         </form>
@@ -181,7 +182,7 @@ function NotesModule() {
         {selectedNote ? (
           <div>
             <div className="flex items-start justify-between gap-3">
-              <input className="text-2xl font-semibold bg-transparent outline-none w-full display-serif" value={draftTitle} onChange={e=>setDraftTitle(e.target.value)} onBlur={()=>{ if (draftTitle !== selectedNote.title) void updateNote(selectedNote.id, { title: draftTitle }); }} aria-label="Note title" />
+              <Input variant="secondary" className="text-2xl font-semibold bg-transparent outline-none w-full display-serif" value={draftTitle} onChange={e=>setDraftTitle(e.target.value)} onBlur={()=>{ if (draftTitle !== selectedNote.title) void updateNote(selectedNote.id, { title: draftTitle }); }} aria-label="Note title" />
               <div className="flex gap-1">
                 <button className="btn btn-ghost btn-sm" onClick={()=>updateNote(selectedNote.id, { pinned: !selectedNote.pinned })}>{selectedNote.pinned?"Unpin":"Pin"}</button>
                 <button className="btn btn-ghost btn-sm text-red-600" onClick={()=>{ deleteNote(selectedNote.id); setSelected(null); }}><Trash2 size={15}/></button>
@@ -227,11 +228,11 @@ function MoneyModule() {
           <form onSubmit={add} className="space-y-3">
             <div className="flex gap-2">{(["expense","income"] as const).map(t => <button type="button" key={t} onClick={()=>setType(t)} className={cn("px-4 py-2 rounded-full text-sm font-semibold border", type===t?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")}>{t[0].toUpperCase()+t.slice(1)}</button>)}</div>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Amount"><input className="input" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0.00" /></Field>
-              <Field label="Date"><input className="input" type="date" value={date} onChange={e=>setDate(e.target.value)} /></Field>
+              <Field label="Amount"><Input variant="secondary" className="input" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0.00" /></Field>
+              <Field label="Date"><Input variant="secondary" className="input" type="date" value={date} onChange={e=>setDate(e.target.value)} /></Field>
             </div>
             <Field label="Category"><select className="input" value={category} onChange={e=>setCategory(e.target.value)}>{["Groceries","Dining","Transport","Bills","Household","Shopping","Health","Entertainment","Subscriptions","Salary","Other"].map(c=><option key={c}>{c}</option>)}</select></Field>
-            <Field label="Description"><input className="input" value={desc} onChange={e=>setDesc(e.target.value)} placeholder="What was this for?" /></Field>
+            <Field label="Description"><Input variant="secondary" className="input" value={desc} onChange={e=>setDesc(e.target.value)} placeholder="What was this for?" /></Field>
             <Field label="Member"><select className="input" value={memberId} onChange={e=>setMemberId(e.target.value)}><option value="">Household</option>{members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></Field>
             <button className="btn btn-primary w-full" type="submit"><Plus size={16}/> Save transaction</button>
           </form>
@@ -239,7 +240,7 @@ function MoneyModule() {
         <div className="card p-5">
           <div className="flex items-center justify-between gap-3 mb-4">
             <h3 className="font-semibold">Transactions</h3>
-            <div className="relative w-48"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" /><input className="input !pl-9 !py-2 text-sm" placeholder="Search" value={q} onChange={e=>setQ(e.target.value)} /></div>
+            <div className="relative w-48"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" /><Input variant="secondary" className="input !pl-9 !py-2 text-sm" placeholder="Search" value={q} onChange={e=>setQ(e.target.value)} /></div>
           </div>
           <div className="divide-y divide-[var(--line)] max-h-[520px] overflow-auto">
             {list.length===0 && <Empty title="No transactions yet" hint="Log an expense or income to start tracking." />}
@@ -276,12 +277,12 @@ function BillsModule() {
       <div className="card p-5">
         <h3 className="font-semibold mb-4">Add bill</h3>
         <form onSubmit={add} className="space-y-3">
-          <Field label="Bill name"><input className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Electricity" /></Field>
+          <Field label="Bill name"><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Electricity" /></Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Amount"><input className="input" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0.00" /></Field>
-            <Field label="Due date"><input className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} /></Field>
+            <Field label="Amount"><Input variant="secondary" className="input" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0.00" /></Field>
+            <Field label="Due date"><Input variant="secondary" className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} /></Field>
           </div>
-          <Field label="Provider"><input className="input" value={provider} onChange={e=>setProvider(e.target.value)} placeholder="Optional" /></Field>
+          <Field label="Provider"><Input variant="secondary" className="input" value={provider} onChange={e=>setProvider(e.target.value)} placeholder="Optional" /></Field>
           <Field label="Assign to"><select className="input" value={assigneeId} onChange={e=>setAssigneeId(e.target.value)}><option value="">Anyone</option>{members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></Field>
           <button className="btn btn-primary w-full" type="submit"><Plus size={16}/> Add bill</button>
         </form>
@@ -325,7 +326,7 @@ function BudgetsModule() {
         <h3 className="font-semibold mb-4">Set budget ({month})</h3>
         <form onSubmit={add} className="space-y-3">
           <Field label="Category"><select className="input" value={category} onChange={e=>setCategory(e.target.value)}>{["Groceries","Dining","Transport","Bills","Household","Shopping","Health","Entertainment","Subscriptions","Other"].map(c=><option key={c}>{c}</option>)}</select></Field>
-          <Field label="Monthly limit"><input className="input" type="number" min="0" step="0.01" value={limit} onChange={e=>setLimit(e.target.value)} placeholder="0.00" /></Field>
+          <Field label="Monthly limit"><Input variant="secondary" className="input" type="number" min="0" step="0.01" value={limit} onChange={e=>setLimit(e.target.value)} placeholder="0.00" /></Field>
           <button className="btn btn-primary w-full" type="submit"><Plus size={16}/> Save budget</button>
         </form>
         <p className="mt-4 text-xs text-[var(--muted)]">Budgets track spending against category limits for the current month.</p>
@@ -369,10 +370,10 @@ function SavingsModule() {
       <div className="card p-5">
         <h3 className="font-semibold mb-4">Create savings goal</h3>
         <form onSubmit={add} className="space-y-3">
-          <Field label="Goal name"><input className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Emergency fund" /></Field>
+          <Field label="Goal name"><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Emergency fund" /></Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Target amount"><input className="input" type="number" min="0" step="0.01" value={target} onChange={e=>setTarget(e.target.value)} placeholder="0.00" /></Field>
-            <Field label="Deadline (optional)"><input className="input" type="date" value={deadline} onChange={e=>setDeadline(e.target.value)} /></Field>
+            <Field label="Target amount"><Input variant="secondary" className="input" type="number" min="0" step="0.01" value={target} onChange={e=>setTarget(e.target.value)} placeholder="0.00" /></Field>
+            <Field label="Deadline (optional)"><Input variant="secondary" className="input" type="date" value={deadline} onChange={e=>setDeadline(e.target.value)} /></Field>
           </div>
           <button className="btn btn-primary w-full" type="submit"><Plus size={16}/> Create goal</button>
         </form>
@@ -393,7 +394,7 @@ function SavingsModule() {
                 <div className="mt-3 flex items-center gap-2">
                   {contribId === p.id ? (
                     <>
-                      <input className="input !py-2 text-sm" type="number" min="0" step="0.01" placeholder="Amount" value={contribAmount} onChange={e=>setContribAmount(e.target.value)} />
+                      <Input variant="secondary" className="input !py-2 text-sm" type="number" min="0" step="0.01" placeholder="Amount" value={contribAmount} onChange={e=>setContribAmount(e.target.value)} />
                       <button className="btn btn-primary btn-sm" onClick={()=>addContrib(p.id)}>Add</button>
                       <button className="btn btn-ghost btn-sm" onClick={()=>setContribId(null)}>Cancel</button>
                     </>
@@ -420,11 +421,11 @@ function TripsModule() {
       <div className="card p-5">
         <h3 className="font-semibold mb-4">Plan a trip</h3>
         <form onSubmit={add} className="space-y-3">
-          <Field label="Trip name"><input className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Goa Weekend" /></Field>
-          <Field label="Destination"><input className="input" value={destination} onChange={e=>setDestination(e.target.value)} placeholder="City, Country" /></Field>
+          <Field label="Trip name"><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Goa Weekend" /></Field>
+          <Field label="Destination"><Input variant="secondary" className="input" value={destination} onChange={e=>setDestination(e.target.value)} placeholder="City, Country" /></Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Start"><input className="input" type="date" value={startDate} onChange={e=>setStartDate(e.target.value)} /></Field>
-            <Field label="End"><input className="input" type="date" value={endDate} onChange={e=>setEndDate(e.target.value)} /></Field>
+            <Field label="Start"><Input variant="secondary" className="input" type="date" value={startDate} onChange={e=>setStartDate(e.target.value)} /></Field>
+            <Field label="End"><Input variant="secondary" className="input" type="date" value={endDate} onChange={e=>setEndDate(e.target.value)} /></Field>
           </div>
           <button className="btn btn-primary w-full" type="submit"><Plus size={16}/> Create trip</button>
         </form>
@@ -462,14 +463,14 @@ function TicketsModule() {
       <div className="card p-5">
         <h3 className="font-semibold mb-4">Save ticket</h3>
         <form onSubmit={add} className="space-y-3">
-          <Field label="Title"><input className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Mumbai â†’ Goa" /></Field>
+          <Field label="Title"><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Mumbai â†’ Goa" /></Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Type"><select className="input" value={type} onChange={e=>setType(e.target.value as any)}>{["flight","train","bus","event","other"].map(t=><option key={t} value={t}>{t}</option>)}</select></Field>
-            <Field label="Reference"><input className="input" value={reference} onChange={e=>setReference(e.target.value)} placeholder="PNR / booking ref" /></Field>
+            <Field label="Reference"><Input variant="secondary" className="input" value={reference} onChange={e=>setReference(e.target.value)} placeholder="PNR / booking ref" /></Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Date & time"><input className="input" type="datetime-local" value={dateTime} onChange={e=>setDateTime(e.target.value)} /></Field>
-            <Field label="Location"><input className="input" value={location} onChange={e=>setLocation(e.target.value)} placeholder="Station / venue" /></Field>
+            <Field label="Date & time"><Input variant="secondary" className="input" type="datetime-local" value={dateTime} onChange={e=>setDateTime(e.target.value)} /></Field>
+            <Field label="Location"><Input variant="secondary" className="input" value={location} onChange={e=>setLocation(e.target.value)} placeholder="Station / venue" /></Field>
           </div>
           <button className="btn btn-primary w-full" type="submit"><Plus size={16}/> Save ticket</button>
         </form>
@@ -510,12 +511,12 @@ function PackagesModule() {
       <div className="card p-5">
         <h3 className="font-semibold mb-4">Track a package</h3>
         <form onSubmit={add} className="space-y-3">
-          <Field label="Package name"><input className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. New kitchen handles" /></Field>
+          <Field label="Package name"><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. New kitchen handles" /></Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Carrier"><input className="input" value={carrier} onChange={e=>setCarrier(e.target.value)} placeholder="BlueDart, DHL..." /></Field>
-            <Field label="Tracking number"><input className="input" value={trackingNumber} onChange={e=>setTrackingNumber(e.target.value)} placeholder="Optional" /></Field>
+            <Field label="Carrier"><Input variant="secondary" className="input" value={carrier} onChange={e=>setCarrier(e.target.value)} placeholder="BlueDart, DHL..." /></Field>
+            <Field label="Tracking number"><Input variant="secondary" className="input" value={trackingNumber} onChange={e=>setTrackingNumber(e.target.value)} placeholder="Optional" /></Field>
           </div>
-          <Field label="ETA"><input className="input" type="date" value={eta} onChange={e=>setEta(e.target.value)} /></Field>
+          <Field label="ETA"><Input variant="secondary" className="input" type="date" value={eta} onChange={e=>setEta(e.target.value)} /></Field>
           <button className="btn btn-primary w-full" type="submit"><Plus size={16}/> Add package</button>
         </form>
         <p className="mt-4 text-xs text-[var(--muted)]">Carrier API integrations are adapter-based. Manual tracking works now; live carrier status can be connected when credentials are configured.</p>
@@ -556,8 +557,8 @@ function RecipesModule() {
       <div className="card p-5">
         <h3 className="font-semibold mb-4">Add recipe</h3>
         <form onSubmit={add} className="space-y-3">
-          <Field label="Title"><input className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Recipe name" /></Field>
-          <Field label="Servings"><input className="input" type="number" min="1" value={servings} onChange={e=>setServings(e.target.value)} /></Field>
+          <Field label="Title"><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Recipe name" /></Field>
+          <Field label="Servings"><Input variant="secondary" className="input" type="number" min="1" value={servings} onChange={e=>setServings(e.target.value)} /></Field>
           <Field label="Ingredients (one per line)"><textarea className="input min-h-[120px]" value={ingredients} onChange={e=>setIngredients(e.target.value)} placeholder="Pasta&#10;Tomato puree&#10;Garlic" /></Field>
           <Field label="Steps (one per line)"><textarea className="input min-h-[120px]" value={steps} onChange={e=>setSteps(e.target.value)} placeholder="Boil pasta&#10;Make sauce&#10;Combine and serve" /></Field>
           <button className="btn btn-primary w-full" type="submit"><Plus size={16}/> Save recipe</button>
