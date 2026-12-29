@@ -129,7 +129,7 @@ export function AppShell() {
             </div>
             <div className="hidden md:flex items-center gap-2 text-sm muted">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/70 border border-[var(--line)] shadow-sm">
-                <span className="text-[13px]">ðŸ¡</span>
+                <span className="text-[13px]">🏡</span>
               </span>
               <span className="font-medium text-[var(--ink)]">{household?.name || "Maple Street"}</span>
               <span className="text-[var(--muted)]">/</span>
@@ -147,7 +147,7 @@ export function AppShell() {
                 onTouchEnd={item.id === "custom" ? (() => { (window as any).__ct?.(); }) as any : undefined}
                 className={cn(
                   "min-h-[44px] px-4 sm:px-5 py-2.5 rounded-full text-sm font-semibold transition-all duration-200 ease-out",
-                  activeView === item.id ? "bg-[#1A1A1D] text-white shadow-sm" : "text-[#4f4a46] hover:bg-black/5"
+                  activeView === item.id ? "bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm" : "text-[var(--muted)] hover:bg-black/5"
                 )}
                 aria-current={activeView === item.id ? "page" : undefined}
                 title={item.id === "custom" ? "Right-click or long-press to change custom tab" : item.label}
@@ -200,7 +200,7 @@ export function AppShell() {
                 key={item.id}
                 onClick={() => { (item.onClick || (() => setActiveView(item.id)))(); setMobileNavOpen(false); }}
                 onContextMenu={item.onContextMenu}
-                className={cn("flex-1 min-h-[44px] px-3 py-2.5 rounded-xl text-sm font-semibold", activeView === item.id ? "bg-[#1A1A1D] text-white" : "text-[#4f4a46]")}
+                className={cn("flex-1 min-h-[44px] px-3 py-2.5 rounded-xl text-sm font-semibold", activeView === item.id ? "bg-[var(--accent)] text-[var(--accent-contrast)]" : "text-[var(--muted)]")}
               >
                 {item.label}
               </button>
