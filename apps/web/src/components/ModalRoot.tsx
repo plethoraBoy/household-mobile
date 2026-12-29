@@ -51,6 +51,8 @@ function EventModal() {
   const [title, setTitle] = useState(""); const [date, setDate] = useState(modal.defaultDate || new Date().toISOString().slice(0,10));
   const [startTime, setStartTime] = useState("09:00"); const [endTime, setEndTime] = useState("10:00");
   const [location, setLocation] = useState(""); const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
+  // Dexie LiveQuery resolves asynchronously; hydrate the edit form when its record arrives.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (existing) { setTitle(existing.title); const s=new Date(existing.start); const e=new Date(existing.end); setDate(s.toISOString().slice(0,10)); setStartTime(s.toTimeString().slice(0,5)); setEndTime(e.toTimeString().slice(0,5)); setLocation(existing.location||""); setAssigneeIds(existing.assigneeIds||[]); } }, [existing]);
   async function save(e: React.FormEvent) {
     e.preventDefault(); if(!title.trim()) return;
@@ -97,7 +99,7 @@ function ShoppingModal() {
   async function save(e: React.FormEvent){ e.preventDefault(); if(!name.trim()) return; await createShoppingItem({ name:name.trim(), category, quantity:quantity||undefined }); closeModal(); }
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Add shopping item</h2>
-    <div><Label>Item</Label><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Milk" autoFocus /></div>
+    <div><Label>Item</Label><Input variant="secondary" className="input" value={name} onChange={e=>setNameDraft(e.target.value)} placeholder="e.g. Milk" autoFocus /></div>
     <div className="grid grid-cols-2 gap-3"><div><Label>Quantity</Label><Input variant="secondary" className="input" value={quantity} onChange={e=>setQuantity(e.target.value)} placeholder="2" /></div><div><Label>Category</Label><select className="input" value={category} onChange={e=>setCategory(e.target.value)}>{["Groceries","Produce","Dairy","Bakery","Household","Personal care","Other"].map(c=><option key={c}>{c}</option>)}</select></div></div>
     <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Add item</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
@@ -182,8 +184,8 @@ function CustomTabModal() {
 function SettingsModal() {
   const { prefs, setPrefs, closeModal, openModal, setActiveView } = useAppStore();
   const household = useLiveQuery(() => db.households.get(DEFAULT_HOUSEHOLD_ID), []);
-  const [name, setName] = useState("");
-  useEffect(()=>{ if(household) setName(household.name); }, [household]);
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const name = nameDraft ?? household?.name ?? "";
   async function saveHousehold() {
     if (!household) return;
     const { updateHousehold } = await import("@/lib/services");
