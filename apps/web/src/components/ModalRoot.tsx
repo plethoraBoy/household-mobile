@@ -8,30 +8,37 @@ import { createEvent, updateEvent, deleteEvent, createChore, createShoppingItem,
 import { exportBackup, importBackup } from "@/lib/backup";
 import { simulateSync } from "@/lib/sync";
 import { X } from "lucide-react";
-import { Input, TextArea } from "@heroui/react";
+import { Input, TextArea, Modal } from "@heroui/react";
 import { cn } from "@/lib/utils";
 
 export function ModalRoot() {
   const { modal, closeModal, prefs, setPrefs } = useAppStore();
   if (modal.type === "none") return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-[#1a1a1d]/20 backdrop-blur-[2px]" onClick={closeModal} />
-      <div className="relative w-full max-w-xl card p-6 shadow-float max-h-[90vh] overflow-auto bg-[var(--surface-solid)]">
-        <button className="absolute top-4 right-4 btn btn-ghost btn-sm !px-2" onClick={closeModal} aria-label="Close"><X size={18}/></button>
-        {modal.type === "event" && <EventModal />}
-        {modal.type === "chore" && <ChoreModal />}
-        {modal.type === "shopping" && <ShoppingModal />}
-        {modal.type === "note" && <NoteModal />}
-        {modal.type === "transaction" && <TransactionModal />}
-        {modal.type === "bill" && <BillModal />}
-        {modal.type === "trip" && <TripModal />}
-        {modal.type === "settings" && <SettingsModal />}
-        {modal.type === "customTab" && <CustomTabModal />}
-        {modal.type === "invite" && <InviteModal />}
-        {modal.type === "backup" && <BackupModal />}
-      </div>
-    </div>
+    <Modal isOpen onOpenChange={(isOpen) => { if (!isOpen) closeModal(); }}>
+      <Modal.Backdrop variant="blur" isDismissable>
+        <Modal.Container placement="center" size="lg" scroll="inside">
+          <Modal.Dialog className="relative w-full max-w-xl card p-6 shadow-float max-h-[90vh] overflow-auto bg-[var(--surface-solid)]">
+            <Modal.CloseTrigger aria-label="Close" className="absolute top-4 right-4 btn btn-ghost btn-sm !px-2">
+              <X size={18} />
+            </Modal.CloseTrigger>
+            <Modal.Body className="p-0">
+              {modal.type === "event" && <EventModal />}
+              {modal.type === "chore" && <ChoreModal />}
+              {modal.type === "shopping" && <ShoppingModal />}
+              {modal.type === "note" && <NoteModal />}
+              {modal.type === "transaction" && <TransactionModal />}
+              {modal.type === "bill" && <BillModal />}
+              {modal.type === "trip" && <TripModal />}
+              {modal.type === "settings" && <SettingsModal />}
+              {modal.type === "customTab" && <CustomTabModal />}
+              {modal.type === "invite" && <InviteModal />}
+              {modal.type === "backup" && <BackupModal />}
+            </Modal.Body>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal>
   );
 }
 
