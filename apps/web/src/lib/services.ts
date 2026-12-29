@@ -218,6 +218,15 @@ export async function createTransaction(input: unknown, actorName = "You") {
   await log(tx.householdId, { actorName, action: "created", entityType: "transaction", entityId: tx.id, entityLabel: tx.description, summary: `Logged ${tx.type} "${tx.description}"` });
   return tx;
 }
+export async function updateTransaction(id: string, patch: Partial<Transaction>, actorName = "You") {
+  const existing = await db.transactions.get(id);
+  if (!existing) throw new Error("Transaction not found");
+  const next: Transaction = { ...existing, ...patch, updatedAt: nowIso(), version: existing.version + 1 };
+  await db.transactions.put(next);
+  await enqueueSync({ householdId: next.householdId, entityType: "transaction", entityId: id, operation: "update", payload: next, baseVersion: existing.version, operationVersion: next.version });
+  await log(next.householdId, { actorName, action: "updated", entityType: "transaction", entityId: id, entityLabel: next.description, summary: `Updated transaction "${next.description}"` });
+  return next;
+}
 export async function deleteTransaction(id: string, actorName="You") {
   const existing = await db.transactions.get(id); if (!existing) return;
   await db.transactions.put({ ...existing, deletedAt: nowIso(), updatedAt: nowIso(), version: existing.version + 1 });
