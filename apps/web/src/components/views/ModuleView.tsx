@@ -86,7 +86,7 @@ function ChoresModule() {
               <button onClick={()=>toggleChore(ch.id)} className={cn("flex-none", ch.status==="done"?"text-green-600":"text-[var(--muted)]")}>{ch.status==="done"?<CheckCircle2 size={22}/>:<Circle size={22}/>}</button>
               <div className="flex-1 min-w-0">
                 <p className={cn("text-[15px]", ch.status==="done" && "line-through text-[var(--muted)]")}>{ch.title}</p>
-                <p className="text-xs text-[var(--muted)] mt-0.5">{ch.priority} priority {ch.dueDate ? `Â· due ${relativeDay(ch.dueDate)}` : ""} {ch.recurrence ? `Â· ${ch.recurrence}` : ""}</p>
+                <p className="text-xs text-[var(--muted)] mt-0.5">{ch.priority} priority {ch.dueDate ? `· due ${relativeDay(ch.dueDate)}` : ""} {ch.recurrence ? `· ${ch.recurrence}` : ""}</p>
               </div>
               {m && <span className="h-7 w-7 rounded-full flex items-center justify-center text-white text-[10px] font-bold" style={{backgroundColor:m.color}}>{m.initials}</span>}
               <button className="btn btn-ghost btn-sm !px-2 text-[var(--muted)]" onClick={()=>deleteChore(ch.id)} aria-label="Delete"><Trash2 size={15}/></button>
@@ -201,7 +201,7 @@ function NotesModule() {
               </div>
             </div>
             <TextArea variant="secondary" className="mt-4 w-full min-h-[320px] bg-transparent outline-none resize-y text-[15px] leading-7 text-[var(--ink)]" value={draftBody} onChange={e=>setDraftBody(e.target.value)} onBlur={()=>{ if (draftBody !== selectedNote.body) void updateNote(selectedNote.id, { body: draftBody }); }} placeholder="Write your note..." aria-label="Note content" />
-            <p className="mt-4 text-xs text-[var(--muted)]">Saved locally Â· synced when available.</p>
+            <p className="mt-4 text-xs text-[var(--muted)]">Saved locally · synced when available.</p>
           </div>
         ) : (
           <div className="h-full flex items-center justify-center text-center text-[var(--muted)]"><div><p className="font-medium text-[var(--ink)]">Select a note</p><p className="text-sm mt-1">Or create a new one to capture what matters.</p></div></div>
@@ -365,7 +365,7 @@ function BudgetsModule() {
   const month = monthKey(new Date());
   const [category, setCategory] = useState("Groceries"); const [limit, setLimit] = useState("");
   const list = budgets.filter(b=>!b.deletedAt && b.month===month);
-  const mask = (v:string) => prefs.privacyMode ? "â€¢â€¢â€¢â€¢" : v;
+  const mask = (v:string) => prefs.privacyMode ? "••••" : v;
   async function add(e: React.FormEvent){ e.preventDefault(); const minor = Math.round(parseFloat(limit||"0")*100); if(!minor) return; await upsertBudget({ category, month, limitMinor: minor, currency }); setLimit(""); }
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[0.9fr_1.1fr] gap-6">
@@ -409,7 +409,7 @@ function SavingsModule() {
   const [name, setName] = useState(""); const [target, setTarget] = useState(""); const [deadline, setDeadline] = useState("");
   const [contribId, setContribId] = useState<string | null>(null); const [contribAmount, setContribAmount] = useState("");
   const list = plans.filter(p=>!p.deletedAt);
-  const mask = (v:string) => prefs.privacyMode ? "â€¢â€¢â€¢â€¢" : v;
+  const mask = (v:string) => prefs.privacyMode ? "••••" : v;
   async function add(e: React.FormEvent){ e.preventDefault(); const minor = Math.round(parseFloat(target||"0")*100); if(!name.trim()||!minor) return; await createSavingsPlan({ name:name.trim(), targetMinor: minor, currency, deadline: deadline||null }); setName(""); setTarget(""); setDeadline(""); }
   async function addContrib(planId: string){ const minor = Math.round(parseFloat(contribAmount||"0")*100); if(!minor) return; await contributeSavings(planId, minor); setContribAmount(""); setContribId(null); }
   return (
@@ -434,7 +434,7 @@ function SavingsModule() {
             return (
               <div key={p.id} className="p-4 rounded-2xl border border-[var(--line)] bg-white/40">
                 <div className="flex items-start justify-between gap-3">
-                  <div><p className="font-medium">{p.name}</p><p className="text-xs text-[var(--muted)]">{mask(formatMoneyMinor(p.currentMinor,currency,locale))} of {mask(formatMoneyMinor(p.targetMinor,currency,locale))} {p.deadline?`Â· by ${relativeDay(p.deadline)}`:""}</p></div>
+                  <div><p className="font-medium">{p.name}</p><p className="text-xs text-[var(--muted)]">{mask(formatMoneyMinor(p.currentMinor,currency,locale))} of {mask(formatMoneyMinor(p.targetMinor,currency,locale))} {p.deadline?`· by ${relativeDay(p.deadline)}`:""}</p></div>
                   <span className="text-sm font-semibold tabular-nums">{pct}%</span>
                 </div>
                 <div className="mt-3 h-2 rounded-full bg-black/5 overflow-hidden"><div className="h-full rounded-full bg-[#8FB7D8]" style={{width:`${pct}%`}} /></div>
@@ -718,7 +718,7 @@ function ActivityModule() {
             <div className="h-9 w-9 rounded-full bg-[#F3ECE7] flex items-center justify-center text-xs font-bold text-[#6b5f58]">{(a.actorName||"S").slice(0,1)}</div>
             <div className="flex-1 min-w-0">
               <p className="text-sm"><span className="font-medium">{a.actorName || "Someone"}</span> <span className="text-[var(--muted)]">{a.summary}</span></p>
-              <p className="text-xs text-[var(--muted)] mt-0.5">{new Date(a.createdAt).toLocaleString()} Â· {a.entityType}</p>
+              <p className="text-xs text-[var(--muted)] mt-0.5">{new Date(a.createdAt).toLocaleString()} · {a.entityType}</p>
             </div>
           </div>
         ))}
