@@ -205,7 +205,7 @@ export function HouseView() {
       {/* Board mode entry */}
       <section className="card p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div className="flex items-start gap-4">
-          <div className="h-12 w-12 rounded-2xl bg-[#1A1A1D] text-white flex items-center justify-center"><LayoutGrid size={20} /></div>
+          <div className="h-12 w-12 rounded-2xl bg-[var(--accent)] text-[var(--accent-contrast)] flex items-center justify-center"><LayoutGrid size={20} /></div>
           <div>
             <h3 className="font-semibold text-lg">Board view</h3>
             <p className="text-sm text-[var(--muted)] mt-1">A local-first Kanban board for everything in the household. Works offline, always available.</p>
