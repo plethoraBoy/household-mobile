@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, DEFAULT_HOUSEHOLD_ID } from "@/lib/db";
 import { useAppStore, type ModuleId } from "@/store/useAppStore";
@@ -166,11 +166,8 @@ function NotesModule() {
   const [draftTitle, setDraftTitle] = useState(""); const [draftBody, setDraftBody] = useState("");
   const list = notes.filter(n=>!n.deletedAt).sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0) || b.updatedAt.localeCompare(a.updatedAt));
   const selectedNote = list.find(n=>n.id===selected);
-  useEffect(() => {
-    setDraftTitle(selectedNote?.title ?? "");
-    setDraftBody(selectedNote?.body ?? "");
-  }, [selectedNote?.id]);
-  async function add(e: React.FormEvent){ e.preventDefault(); if(!title.trim()) return; const n = await createNote({ title: title.trim(), body, pinned:false }); setTitle(""); setBody(""); setSelected(n.id); }
+  function selectNote(note: typeof list[number]) { setSelected(note.id); setDraftTitle(note.title); setDraftBody(note.body); }
+  async function add(e: React.FormEvent){ e.preventDefault(); if(!title.trim()) return; const n = await createNote({ title: title.trim(), body, pinned:false }); setTitle(""); setBody(""); setSelected(n.id); setDraftTitle(n.title); setDraftBody(n.body); }
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[0.8fr_1.2fr] gap-6">
       <div className="card p-5">
@@ -183,7 +180,7 @@ function NotesModule() {
         <div className="mt-5 divide-y divide-[var(--line)]">
           {list.length===0 && <Empty title="No notes yet" hint="Capture plans, ideas, and reminders." />}
           {list.map(n => (
-            <button key={n.id} onClick={()=>setSelected(n.id)} className={cn("w-full text-left py-3 px-1 hover:bg-black/[0.02] rounded-lg", selected===n.id && "bg-black/[0.03]")}>
+            <button key={n.id} onClick={()=>selectNote(n)} className={cn("w-full text-left py-3 px-1 hover:bg-black/[0.02] rounded-lg", selected===n.id && "bg-black/[0.03]")}>
               <div className="flex items-center gap-2"><span className="font-medium truncate">{n.pinned?"ðŸ“Œ ":""}{n.title}</span></div>
               <p className="text-xs text-[var(--muted)] mt-1 truncate">{n.body || "Empty note"}</p>
             </button>
