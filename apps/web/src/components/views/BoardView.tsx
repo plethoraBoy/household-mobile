@@ -61,7 +61,7 @@ export function BoardView() {
     if (card.kind === "chore") {
       if (to === "done") await updateChore(card.id, { status: "done", completedAt: new Date().toISOString() });
       else if (to === "in_progress") await updateChore(card.id, { status: "in_progress", completedAt: null });
-      else await updateChore(card.id, { status: "todo", completedAt: null });
+      else await updateChore(card.id, { status: "todo", completedAt: null, ...(to === "inbox" ? { dueDate: null } : {}) });
     } else if (card.kind === "shopping") {
       const item = shopping.find(s=>s.id===card.id);
       if (!item) return;
@@ -72,6 +72,13 @@ export function BoardView() {
       // other moves for bills are not persisted as status (kept simple) - could be extended
     }
     // notes/trips are informational on board in this version
+  }
+
+  function canMoveTo(card: Card, target: ColumnId) {
+    if (card.kind === "chore") return target === "inbox" || target === "in_progress" || target === "done";
+    if (card.kind === "shopping") return target === "inbox" || target === "done";
+    if (card.kind === "bill") return target === "done";
+    return false;
   }
 
   async function quickAddCard(e: React.FormEvent) {
@@ -109,7 +116,7 @@ export function BoardView() {
           return (
             <div key={col.id} className="card p-4 min-h-[260px] bg-white/55"
               onDragOver={(e)=>e.preventDefault()}
-              onDrop={() => { if (drag) { moveCard(drag, col.id); setDrag(null); } }}
+              onDrop={() => { if (drag && canMoveTo(drag, col.id)) void moveCard(drag, col.id); setDrag(null); }}
             >
               <div className="flex items-center justify-between gap-2 mb-1">
                 <h3 className="font-semibold text-sm">{col.label}</h3>
@@ -119,10 +126,10 @@ export function BoardView() {
               <div className="space-y-2.5">
                 {colCards.map(card => (
                   <div key={`${card.kind}-${card.id}`}
-                    draggable
+                    draggable={card.kind === "chore" || card.kind === "shopping" || card.kind === "bill"}
                     onDragStart={() => setDrag(card)}
                     onDragEnd={() => setDrag(null)}
-                    className="rounded-2xl border border-[var(--line)] bg-white/80 p-3 shadow-sm hover:shadow-md transition-shadow cursor-grab active:cursor-grabbing"
+                    className={cn("rounded-2xl border border-[var(--line)] bg-white/80 p-3 shadow-sm hover:shadow-md transition-shadow", card.kind === "chore" || card.kind === "shopping" || card.kind === "bill" ? "cursor-grab active:cursor-grabbing" : "cursor-default")}
                   >
                     <div className="flex items-start gap-2">
                       <GripVertical size={14} className="text-[var(--muted)] mt-0.5 flex-none" />
@@ -142,7 +149,7 @@ export function BoardView() {
           );
         })}
       </div>
-      <p className="text-xs text-[var(--muted)]">Tip: drag cards between columns. Chores move between todo/in progress/done. Shopping items move to done when bought. Bills move to done when marked paid.</p>
+      <p className="text-xs text-[var(--muted)]">Move chores between Inbox, In Progress and Done. Move shopping items between Inbox and Done. Bills can be moved to Done when paid. Notes and trips are reference cards.</p>
     </div>
   );
 }
