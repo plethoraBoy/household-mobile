@@ -3,6 +3,12 @@
 @config "../../tailwind.config.mjs";
 @custom-variant dark (&:is(.dark *));
 
+@layer base {
+  *, ::before, ::after, ::backdrop, ::file-selector-button {
+    border-color: var(--line, currentColor);
+  }
+}
+
 :root {
   --bg: #FBF7F4;
   --bg-warm: #F6ECE4;
