@@ -5,6 +5,7 @@ import { db, DEFAULT_HOUSEHOLD_ID, getMeta, setMeta } from "@/lib/db";
 import { savePreferences, createBill, createChore, createShoppingItem, updateHousehold, listMembers } from "@/lib/services";
 import { cn } from "@/lib/utils";
 import { ChevronLeft, Lock, Plus, Check } from "lucide-react";
+import { Input } from "@heroui/react";
 
 type Step = 1 | 2 | 3 | 4 | 5 | 6;
 
@@ -204,7 +205,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
                 </div>
               </div>
               <div className="space-y-4">
-                <DarkField label="Name"><input className="dark-input" value={name} onChange={e=>{ setName(e.target.value); if (!houseName || houseName.endsWith("'s house")) setHouseName(`${e.target.value || "My"}'s house`); }} placeholder="Your name" /></DarkField>
+                <DarkField label="Name"><Input variant="secondary" className="dark-input" value={name} onChange={e=>{ setName(e.target.value); if (!houseName || houseName.endsWith("'s house")) setHouseName(`${e.target.value || "My"}'s house`); }} placeholder="Your name" /></DarkField>
                 <div>
                   <p className="text-xs font-bold tracking-[0.18em] text-white/45 mb-3">YOUR COLOR</p>
                   <div className="flex gap-4 flex-wrap">
@@ -216,7 +217,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
                   </div>
                   <p className="mt-3 text-sm text-white/45">Your light in the mark, your face, your chores.</p>
                 </div>
-                <DarkField label="House"><input className="dark-input" value={houseName} onChange={e=>setHouseName(e.target.value)} placeholder="House name" /></DarkField>
+                <DarkField label="House"><Input variant="secondary" className="dark-input" value={houseName} onChange={e=>setHouseName(e.target.value)} placeholder="House name" /></DarkField>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <DarkField label="MONEY"><select className="dark-input" value={currency} onChange={e=>setCurrency(e.target.value)}>{CURRENCIES.map(c=><option key={c.code} value={c.code} style={{color:"#111"}}>{c.label}</option>)}</select></DarkField>
                   <DarkField label="UNITS"><select className="dark-input" value={units} onChange={e=>setUnits(e.target.value)}>{UNITS.map(u=><option key={u.id} value={u.id} style={{color:"#111"}}>{u.label}</option>)}</select></DarkField>
@@ -237,7 +238,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
                   <p className="text-sm text-white/70 mb-2">You bring home</p>
                   <div className="flex items-center gap-3 border-b border-white/20 pb-3">
                     <span className="text-3xl text-white/70">{symbol}</span>
-                    <input className="bg-transparent outline-none text-4xl font-light w-full tabular-nums" value={income} onChange={e=>setIncome(e.target.value)} placeholder="0" inputMode="numeric" />
+                    <Input variant="secondary" className="bg-transparent outline-none text-4xl font-light w-full tabular-nums" value={income} onChange={e=>setIncome(e.target.value)} placeholder="0" inputMode="numeric" />
                     <span className="text-white/45 whitespace-nowrap">a month</span>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">{[40000,60000,100000].map(v => <button key={v} onClick={()=>setIncome(String(v))} className="pill-option">{symbol}{v.toLocaleString("en-IN")}</button>)}<button className="pill-option pill-dashed" onClick={()=>{ const v=prompt("Monthly income amount"); if(v) setIncome(v.replace(/[^0-9.]/g,"")); }}>+ Other</button></div>
@@ -246,7 +247,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
                   <p className="text-sm text-white/70 mb-2">Rent or mortgage</p>
                   <div className="flex items-center gap-3 border-b border-white/20 pb-3">
                     <span className="text-3xl text-white/70">{symbol}</span>
-                    <input className="bg-transparent outline-none text-4xl font-light w-full tabular-nums" value={rent} onChange={e=>setRent(e.target.value)} placeholder="0" inputMode="numeric" />
+                    <Input variant="secondary" className="bg-transparent outline-none text-4xl font-light w-full tabular-nums" value={rent} onChange={e=>setRent(e.target.value)} placeholder="0" inputMode="numeric" />
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">{[15000,25000,40000].map(v => <button key={v} onClick={()=>setRent(String(v))} className="pill-option">{symbol}{v.toLocaleString("en-IN")}</button>)}<button className="pill-option pill-dashed" onClick={()=>{ const v=prompt("Rent/mortgage amount"); if(v) setRent(v.replace(/[^0-9.]/g,"")); }}>+ Other</button></div>
                 </div>
@@ -273,7 +274,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
                   })}
                   <div className="inline-flex items-center gap-2 pill-option pill-dashed">
                     <Plus size={14}/>
-                    <input value={customChore} onChange={e=>setCustomChore(e.target.value)} onKeyDown={e=>{ if(e.key==="Enter"){e.preventDefault(); addCustomChore();}}} placeholder="Your own" className="bg-transparent outline-none w-24 placeholder:text-white/40" />
+                    <Input variant="secondary" value={customChore} onChange={e=>setCustomChore(e.target.value)} onKeyDown={e=>{ if(e.key==="Enter"){e.preventDefault(); addCustomChore();}}} placeholder="Your own" className="bg-transparent outline-none w-24 placeholder:text-white/40" />
                   </div>
                 </div>
                 {chores.length > 0 && (
@@ -310,7 +311,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
                   })}
                   <div className="inline-flex items-center gap-2 pill-option pill-dashed">
                     <Plus size={14}/>
-                    <input value={customShopping} onChange={e=>setCustomShopping(e.target.value)} onKeyDown={e=>{ if(e.key==="Enter"){e.preventDefault(); addCustomShopping();}}} placeholder="Your own" className="bg-transparent outline-none w-24 placeholder:text-white/40" />
+                    <Input variant="secondary" value={customShopping} onChange={e=>setCustomShopping(e.target.value)} onKeyDown={e=>{ if(e.key==="Enter"){e.preventDefault(); addCustomShopping();}}} placeholder="Your own" className="bg-transparent outline-none w-24 placeholder:text-white/40" />
                   </div>
                 </div>
               </div>
