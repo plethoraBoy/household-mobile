@@ -44,4 +44,4 @@ Every tool call must: validate -> authorize -> execute service -> persist -> enq
 - No destructive/external actions without explicit confirmation.
 - No mailbox scanning without explicit Gmail opt-in.
 - AI failures do not affect local data; mutations are local-first.
-- Quota enforced server-side in production; local counter is a UX guard.
+- No usage quota or limit: the local assistant and any connected provider are available to everyone.

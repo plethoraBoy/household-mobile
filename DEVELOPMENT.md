@@ -75,5 +75,5 @@ Seeded automatically on first run (`apps/web/src/lib/seed.ts`). Reset via Settin
 - Add real sync conflict resolution UI and server merge logic.
 - Add Tauri SQLite adapter (tauri-plugin-sql) for native persistence.
 - Add Playwright browser install in CI and expand E2E coverage.
-- Wire real AI provider tool-calling and server-side quota enforcement.
+- Wire real AI provider tool-calling (no quota or usage limit).
 - Implement Gmail/carrier/OCR provider adapters with credentials.

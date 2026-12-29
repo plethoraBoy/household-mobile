@@ -29,7 +29,6 @@ export type Household = {
   timezone: string;
   createdAt: string;
   updatedAt: string;
-  plan: "free" | "premium";
 };
 
 export type Member = {

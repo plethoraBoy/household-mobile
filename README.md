@@ -13,7 +13,7 @@ A local-first Shared Household & Life OS for managing a household's calendar, ch
 - **Local-first behavior:** works without Google login/cloud. Mutations persist locally and enqueue sync ops.
 - **Board UI fallback:** drag-and-drop columns (Inbox/Scheduled/In Progress/Waiting/Bills Due/Done) updating real records.
 - **Encrypted backup/export/import:** AES-256-GCM + PBKDF2-SHA256 passphrase-derived key, versioned `.backup` envelope.
-- **AI composer:** persistent bottom composer with deterministic local intent parsing (events, chores, shopping, bills, expenses, notes, queries). Quota counter stored locally. BYOK/provider hooks documented.
+- **AI composer:** persistent bottom composer with deterministic local intent parsing (events, chores, shopping, bills, expenses, notes, queries). No usage quota or limit. BYOK/provider hooks documented.
 - **API service** (`apps/api`): health, auth status/placeholders, sync push/pull endpoints (demo in-memory store), AI endpoint placeholder.
 - **Tauri v2 shell** (`src-tauri`): desktop wrapper config for the web frontend.
 - **Shared domain package** (`packages/shared`): types + Zod schemas + money helpers.

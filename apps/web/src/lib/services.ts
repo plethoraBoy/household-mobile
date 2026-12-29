@@ -428,19 +428,7 @@ export async function listActivity(householdId = DEFAULT_HOUSEHOLD_ID, limit = 1
   return rows.slice(0, limit);
 }
 
-// AI action log / quota (local)
-export async function getAiUsageCount(householdId = DEFAULT_HOUSEHOLD_ID) {
-  const month = new Date().toISOString().slice(0,7);
-  const key = `ai_usage_${householdId}_${month}`;
-  return (await getMeta<number>(key)) ?? 0;
-}
-export async function incrementAiUsage(householdId = DEFAULT_HOUSEHOLD_ID) {
-  const month = new Date().toISOString().slice(0,7);
-  const key = `ai_usage_${householdId}_${month}`;
-  const n = ((await getMeta<number>(key)) ?? 0) + 1;
-  await setMeta(key, n);
-  return n;
-}
+// AI actions are logged as household activity; there is no usage quota or limit.
 export async function resetDemoData() {
   await db.delete();
   await db.open();

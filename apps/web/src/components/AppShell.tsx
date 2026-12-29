@@ -15,22 +15,50 @@ import { ModuleView } from "@/components/views/ModuleView";
 import { Composer } from "@/components/Composer";
 import { ModalRoot } from "@/components/ModalRoot";
 import { OnboardingWizard } from "@/components/OnboardingWizard";
-import { Bell, CloudOff, Cloud, RefreshCw, Settings, Shield, Menu, X } from "lucide-react";
+import { Bell, CloudOff, Cloud, RefreshCw, Settings, Shield, Menu, X, House, CalendarDays, Sun, LayoutGrid } from "lucide-react";
+import { MODULE_MAP } from "@/lib/modules";
 import { cn } from "@/lib/utils";
 import type { Member, UserPreferences } from "@household/shared";
 
-const CUSTOM_LABELS: Record<UserPreferences["customNav"], string> = {
-  money: "Money", bills: "Bills", budgets: "Budgets", plan: "Plan", activity: "Activity",
-  calendar: "Calendar", chores: "Chores", shopping: "Shopping", notes: "Notes", recipes: "Recipes",
-  trips: "Trips", tickets: "Tickets", packages: "Packages", none: "Custom"
-};
+
+function LongPressNavButton({ label, active, icon, onActivate, onLongPress, className }: {
+  label: string;
+  active?: boolean;
+  icon: React.ReactNode;
+  onActivate: () => void;
+  onLongPress?: () => void;
+  className?: string;
+}) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fired = useRef(false);
+  const startPos = useRef<{ x: number; y: number } | null>(null);
+  const clear = () => { if (timer.current) { clearTimeout(timer.current); timer.current = null; } };
+  const cancelOnMove = (e: React.PointerEvent) => { const s = startPos.current; if (s && (Math.abs(e.clientX - s.x) > 10 || Math.abs(e.clientY - s.y) > 10)) { clear(); startPos.current = null; } };
+  return (
+    <button type="button"
+      aria-label={onLongPress ? `${label}. Long press to change custom tab.` : label}
+      aria-current={active ? "page" : undefined}
+      title={onLongPress ? "Long-press to change custom tab" : label}
+      className={cn("flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] font-semibold transition-colors touch-none select-none", active ? "bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm" : "text-[var(--muted)] hover:bg-[var(--surface-2)]", className)}
+      onContextMenu={(e) => { e.preventDefault(); onLongPress?.(); }}
+      onClick={() => { if (fired.current) { fired.current = false; return; } onActivate(); }}
+      onPointerDown={(e) => { if (!onLongPress) return; fired.current = false; startPos.current = { x: e.clientX, y: e.clientY }; clear(); timer.current = setTimeout(() => { fired.current = true; onLongPress(); }, 500); }}
+      onPointerMove={cancelOnMove}
+      onPointerUp={clear}
+      onPointerCancel={() => { clear(); startPos.current = null; }}
+      onPointerLeave={clear}
+      onKeyDown={(e) => { if (onLongPress && (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) { e.preventDefault(); onLongPress(); } }}
+    >
+      {icon}<span className="max-w-full truncate leading-tight">{label}</span>
+    </button>
+  );
+}
 
 export function AppShell() {
   const { activeView, setActiveView, activeModule, setActiveModule, openModule, prefs, setPrefs, setReady, ready, selectedMemberId, setSelectedMemberId, openModal } = useAppStore();
   const [syncState, setSyncState] = useState<{ pending: number; conflicts: number }>({ pending: 0, conflicts: 0 });
   const [online, setOnline] = useState(true);
   const [syncing, setSyncing] = useState(false);
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const onboardingCompletedRef = useRef(false);
 
@@ -64,11 +92,12 @@ export function AppShell() {
 
   useEffect(() => {
     if (!ready) return;
-    const t = setInterval(async () => {
-      const s = await getSyncStatus(DEFAULT_HOUSEHOLD_ID);
-      setSyncState(s);
-    }, 3000);
-    return () => clearInterval(t);
+    const refresh = async () => { try { setSyncState(await getSyncStatus(DEFAULT_HOUSEHOLD_ID)); } catch {} };
+    const t = setInterval(refresh, 30000);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { clearInterval(t); window.removeEventListener("focus", refresh); window.removeEventListener("online", refresh); document.removeEventListener("visibilitychange", refresh); };
   }, [ready]);
 
   useEffect(() => {
@@ -77,7 +106,8 @@ export function AppShell() {
     applyTheme(prefs.theme);
   }, [prefs, ready]);
 
-  const customLabel = CUSTOM_LABELS[prefs.customNav] || "Custom";
+  const customDef = MODULE_MAP[prefs.customNav as ModuleId];
+  const customLabel = prefs.customNav === "none" ? "More" : customDef?.label || "Custom";
   const syncLabel = !online ? "Offline" : syncState.pending > 0 ? `Sync pending (${syncState.pending})` : "Synced";
   const SyncIcon = !online ? CloudOff : Cloud;
 
@@ -123,11 +153,7 @@ export function AppShell() {
         {/* Top bar */}
         <header className="pt-5 md:pt-7 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="md:hidden">
-              <button className="btn btn-ghost btn-sm !px-2" onClick={() => setMobileNavOpen(v=>!v)} aria-label="Menu">
-                {mobileNavOpen ? <X size={20} /> : <Menu size={20} />}
-              </button>
-            </div>
+            <div className="md:hidden flex items-center gap-2 text-sm font-medium"><span className="text-[var(--ink)]">{household?.name || "Maple Street"}</span></div>
             <div className="hidden md:flex items-center gap-2 text-sm muted">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/70 border border-[var(--line)] shadow-sm">
                 <span className="text-[13px]">🏡</span>
@@ -144,8 +170,6 @@ export function AppShell() {
                 key={item.id}
                 onClick={item.onClick || (() => setActiveView(item.id))}
                 onContextMenu={item.onContextMenu}
-                onTouchStart={item.id === "custom" ? (() => { let t = setTimeout(()=>openModal({type:"customTab"}), 600); const cancel=()=>clearTimeout(t); (window as any).__ct=cancel; }) as any : undefined}
-                onTouchEnd={item.id === "custom" ? (() => { (window as any).__ct?.(); }) as any : undefined}
                 className={cn(
                   "min-h-[44px] px-4 sm:px-5 py-2.5 rounded-full text-sm font-semibold transition-all duration-200 ease-out",
                   activeView === item.id ? "bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm" : "text-[var(--muted)] hover:bg-black/5"
@@ -193,21 +217,6 @@ export function AppShell() {
           </div>
         </header>
 
-        {/* Mobile nav */}
-        {mobileNavOpen && (
-          <div className="md:hidden mt-3 glass rounded-2xl p-2 flex gap-1">
-            {navItems.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => { (item.onClick || (() => setActiveView(item.id)))(); setMobileNavOpen(false); }}
-                onContextMenu={item.onContextMenu}
-                className={cn("flex-1 min-h-[44px] px-3 py-2.5 rounded-xl text-sm font-semibold", activeView === item.id ? "bg-[var(--accent)] text-[var(--accent-contrast)]" : "text-[var(--muted)]")}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        )}
 
         {/* Mobile sync status */}
         <div className="sm:hidden mt-3 flex">
@@ -218,7 +227,7 @@ export function AppShell() {
         </div>
 
         {/* Main content */}
-        <main className="mt-6 md:mt-8">
+        <main className="app-outlet mt-6 md:mt-8">
           {!ready ? (
             <div className="card p-10 text-center text-[var(--muted)]">Loading your household...</div>
           ) : (
@@ -233,6 +242,19 @@ export function AppShell() {
         </main>
       </div>
 
+      {/* Floating mobile bottom navigation */}
+      <nav aria-label="Primary mobile" className="md:hidden fixed inset-x-3 z-40" style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}>
+        <div className="glass rounded-full p-1.5 flex gap-1 shadow-float">
+          <LongPressNavButton label="Today" icon={<Sun size={20} />} active={activeView === "today"} onActivate={() => setActiveView("today")} />
+          {prefs.customNav !== "calendar" && <LongPressNavButton label="Calendar" icon={<CalendarDays size={20} />} active={activeView === "calendar"} onActivate={() => setActiveView("calendar")} />}
+          <LongPressNavButton label="House" icon={<House size={20} />} active={activeView === "house"} onActivate={() => setActiveView("house")} />
+          {prefs.customNav === "none" ? (
+            <LongPressNavButton label="More" icon={<LayoutGrid size={20} />} active={activeView === "custom"} onActivate={() => openModal({ type: "customTab" })} onLongPress={() => openModal({ type: "customTab" })} />
+          ) : (
+            <LongPressNavButton label={customLabel} icon={customDef ? (() => { const I = customDef.icon; return <I size={20} />; })() : <LayoutGrid size={20} />} active={activeView === "custom" || (prefs.customNav === "calendar" && activeView === "calendar")} onActivate={onCustomTabActivate} onLongPress={() => openModal({ type: "customTab" })} />
+          )}
+        </div>
+      </nav>
       <Composer />
       <ModalRoot />
     </div>

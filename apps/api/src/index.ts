@@ -71,7 +71,7 @@ app.get("/api/sync/pull", (req, res) => {
 });
 
 app.post("/api/ai/command", (req, res) => {
-  // Server-side AI endpoint placeholder. In production this would authenticate, enforce quota,
+  // Server-side AI endpoint placeholder. In production this would authenticate,
   // call the configured provider with structured tool schemas, and return validated actions.
   if (!process.env.OPENAI_API_KEY) {
     return res.status(501).json({

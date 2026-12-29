@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, DEFAULT_HOUSEHOLD_ID, getMeta, setMeta, SESSION_KEY } from "@/lib/db";
 import { useAppStore, type ModuleId } from "@/store/useAppStore";
-import { createEvent, updateEvent, deleteEvent, createChore, createShoppingItem, createNote, createTransaction, createBill, createTrip, savePreferences, getPreferences, resetDemoData } from "@/lib/services";
+import { createEvent, updateEvent, deleteEvent, createChore, createShoppingItem, createNote, createTransaction, createBill, createTrip, createRecipe, updateRecipe, deleteRecipe, savePreferences, getPreferences, resetDemoData } from "@/lib/services";
+import { ModuleSelector } from "@/lib/modules";
 import { exportBackup, importBackup } from "@/lib/backup";
 import { simulateSync } from "@/lib/sync";
 import { X } from "lucide-react";
@@ -32,6 +33,8 @@ export function ModalRoot() {
               {modal.type === "trip" && <TripModal />}
               {modal.type === "settings" && <SettingsModal />}
               {modal.type === "customTab" && <CustomTabModal />}
+              {modal.type === "recipe" && <RecipeModal />}
+              {modal.type === "aiAction" && <AiActionModal />}
               {modal.type === "invite" && <InviteModal />}
               {modal.type === "backup" && <BackupModal />}
             </Modal.Body>
@@ -161,12 +164,8 @@ function TripModal() {
 
 function CustomTabModal() {
   const { prefs, setPrefs, closeModal, setActiveModule, setActiveView } = useAppStore();
-  const options: { id: ModuleId; label: string }[] = [
-    {id:"money",label:"Money"},{id:"bills",label:"Bills"},{id:"budgets",label:"Budgets"},{id:"plan",label:"Plan (Savings)"},{id:"activity",label:"Activity"},{id:"calendar",label:"Calendar"},
-    {id:"chores",label:"Chores"},{id:"shopping",label:"Shopping"},{id:"notes",label:"Notes"},{id:"recipes",label:"Recipes"},{id:"trips",label:"Trips"},{id:"tickets",label:"Tickets"},{id:"packages",label:"Packages"},{id:"none",label:"None"},
-  ];
   function pick(id: ModuleId) {
-    setPrefs({ ...prefs, customNav: id as any });
+    setPrefs({ customNav: id as any });
     savePreferences({ customNav: id as any });
     setActiveModule(id);
     if (id === "calendar") setActiveView("calendar"); else if (id !== "none") setActiveView("custom");
@@ -174,10 +173,37 @@ function CustomTabModal() {
   }
   return (<div className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Custom tab</h2>
-    <p className="text-sm text-[var(--muted)]">Pick what the 4th tab opens. You can change this anytime (right-click or long-press the tab).</p>
-    <div className="grid grid-cols-2 gap-2">
-      {options.map(o => (<button key={o.id} onClick={()=>pick(o.id)} className={cn("p-3 rounded-2xl border text-left text-sm font-medium", prefs.customNav===o.id?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)] hover:bg-white")}>{o.label}</button>))}
-    </div>
+    <p className="text-sm text-[var(--muted)]">What do you open most? Pick the module that sits with your tabs. You can change this anytime — long-press the tab.</p>
+    <ModuleSelector variant="light" value={prefs.customNav as ModuleId} onChange={pick} label="Choose your custom tab" />
+  </div>);
+}
+
+function RecipeModal() {
+  const { modal, closeModal } = useAppStore() as any;
+  const existing = useLiveQuery(() => modal.id ? db.recipes.get(modal.id) : undefined, [modal.id]);
+  const [title, setTitle] = useState(""); const [ingredients, setIngredients] = useState(""); const [instructions, setInstructions] = useState("");
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { if (existing) { setTitle(existing.title); setIngredients((existing.ingredients||[]).map(i => typeof i === "string" ? i : [i.quantity, i.unit, i.name].filter(Boolean).join(" ")).join("\n")); setInstructions((existing.steps||[]).join("\n")); } }, [existing]);
+  async function save(e: React.FormEvent) { e.preventDefault(); if (!title.trim()) return; const data = { title: title.trim(), ingredients: ingredients.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(name=>({ name })), steps: instructions.split(/\r?\n/).map(s=>s.trim()).filter(Boolean) }; if (existing) await updateRecipe(existing.id, data); else await createRecipe(data); closeModal(); }
+  async function remove() { if (existing) { await deleteRecipe(existing.id); closeModal(); } }
+  return (<form onSubmit={save} className="space-y-4">
+    <h2 className="text-2xl font-semibold pr-8 display-serif">{existing ? "Edit recipe" : "New recipe"}</h2>
+    <div><Label>Title</Label><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Tomato pasta" autoFocus /></div>
+    <div><Label>Ingredients (one per line)</Label><TextArea variant="secondary" className="input min-h-[120px]" value={ingredients} onChange={e=>setIngredients(e.target.value)} placeholder="Pasta\nTomatoes\nGarlic" /></div>
+    <div><Label>Instructions</Label><TextArea variant="secondary" className="input min-h-[160px]" value={instructions} onChange={e=>setInstructions(e.target.value)} placeholder="Steps…" /></div>
+    <div className="flex items-center gap-2 pt-2"><button className="btn btn-primary" type="submit">{existing ? "Save changes" : "Save recipe"}</button>{existing && <button type="button" className="btn btn-ghost text-red-600" onClick={remove}>Delete</button>}<button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+  </form>);
+}
+
+function AiActionModal() {
+  const { modal, closeModal, setComposerDraft } = useAppStore() as any;
+  const draft = modal.draft;
+  const text = typeof draft === "string" ? draft : draft?.text || draft?.title || "";
+  return (<div className="space-y-4">
+    <h2 className="text-2xl font-semibold pr-8 display-serif">Assistant action</h2>
+    <p className="text-sm text-[var(--muted)]">Review this before it is saved to your household.</p>
+    {text ? <p className="rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-4 text-sm whitespace-pre-wrap">{text}</p> : <p className="text-sm text-[var(--muted)]">Nothing to review yet. Open the assistant and describe what you would like to add.</p>}
+    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="button" onClick={() => { if (text) setComposerDraft(text); closeModal(); }}>Open in assistant</button><button className="btn btn-ghost" type="button" onClick={closeModal}>Cancel</button></div>
   </div>);
 }
 

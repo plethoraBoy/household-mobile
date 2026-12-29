@@ -14,20 +14,21 @@ import {
 } from "@/lib/services";
 import { Plus, Trash2, CheckCircle2, Circle, Search, ChevronRight, TrendingUp, PiggyBank, Plane, Ticket as TicketIcon, Package as PackageIcon, StickyNote, ChefHat, Wallet, Receipt, CalendarDays, ShoppingCart, CheckSquare, Activity, ArrowLeft, Pencil } from "lucide-react";
 import { Input, TextArea } from "@heroui/react";
+import { MODULE_MAP } from "@/lib/modules";
 
 export function ModuleView({ module }: { module: ModuleId }) {
   const { setActiveView } = useAppStore();
-  const labels: Record<string,string> = { money:"Money", bills:"Bills", budgets:"Budgets", plan:"Savings Plans", activity:"Activity", calendar:"Calendar", chores:"Chores", shopping:"Shopping", notes:"Notes", recipes:"Recipes", trips:"Trips", tickets:"Tickets", packages:"Packages", none:"Choose a module" };
-  const icons: Record<string,any> = { money:Wallet, bills:Receipt, budgets:TrendingUp, plan:PiggyBank, activity:Activity, calendar:CalendarDays, chores:CheckSquare, shopping:ShoppingCart, notes:StickyNote, recipes:ChefHat, trips:Plane, tickets:TicketIcon, packages:PackageIcon, none:ChevronRight };
-  const Icon = icons[module] || ChevronRight;
+  const def = MODULE_MAP[module];
+  const label = module === "plan" ? "Savings Plans" : def?.label || module;
+  const Icon = def?.icon || ChevronRight;
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-3">
         <button className="btn btn-ghost btn-sm !px-2" onClick={() => setActiveView("house")} aria-label="Back to house"><ArrowLeft size={18} /></button>
-        <div className="h-10 w-10 rounded-2xl bg-[#F3ECE7] flex items-center justify-center"><Icon size={18} /></div>
+        <div className="h-11 w-11 rounded-2xl flex items-center justify-center" style={def ? { backgroundColor: def.light.bg, color: def.light.fg } : undefined}><Icon size={20} /></div>
         <div>
-          <h1 className="text-3xl md:text-4xl font-semibold tracking-tight display-serif">{labels[module] || module}</h1>
-          <p className="text-sm text-[var(--muted)]">Manage your household {labels[module]?.toLowerCase() || "items"}.</p>
+          <h1 className="text-3xl md:text-4xl font-semibold tracking-tight display-serif">{label}</h1>
+          <p className="text-sm text-[var(--muted)]">Manage your household {label.toLowerCase()}.</p>
         </div>
       </div>
 

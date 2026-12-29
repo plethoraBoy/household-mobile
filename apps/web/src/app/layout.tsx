@@ -20,13 +20,26 @@ export const metadata: Metadata = {
   title: "Maple Street | Household OS",
   description: "A shared space to organise your household, money, plans and everyday life.",
   manifest: "/manifest.json",
+  applicationName: "Household OS",
+  appleWebApp: { capable: true, title: "Household", statusBarStyle: "default" },
+  icons: {
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#F7F8FA",
+  interactiveWidget: "resizes-content",
+  themeColor: [
+    { color: "#F7F8FA", media: "(prefers-color-scheme: light)" },
+    { color: "#10151D", media: "(prefers-color-scheme: dark)" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

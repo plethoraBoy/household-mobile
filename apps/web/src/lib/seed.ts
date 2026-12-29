@@ -21,7 +21,16 @@ function month(offset = 0) {
 
 export async function seedDemoData() {
   const existing = await db.households.get(DEFAULT_HOUSEHOLD_ID);
-  if (existing) return;
+  if (existing) {
+    // Normalize legacy records: older databases may carry fields that have
+    // been removed from the shared type. Strip them without touching data.
+    const legacy = existing as Household & { plan?: unknown };
+    if (legacy.plan !== undefined) {
+      delete legacy.plan;
+      await db.households.put(legacy);
+    }
+    return;
+  }
 
   const household: Household = {
     id: DEFAULT_HOUSEHOLD_ID,
@@ -30,7 +39,6 @@ export async function seedDemoData() {
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata",
     createdAt: nowIso(),
     updatedAt: nowIso(),
-    plan: "free",
   };
 
   const members: Member[] = [

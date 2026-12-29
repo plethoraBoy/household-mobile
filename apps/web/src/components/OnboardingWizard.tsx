@@ -2,9 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { db, DEFAULT_HOUSEHOLD_ID, getMeta, setMeta } from "@/lib/db";
-import { savePreferences, createBill, createChore, createShoppingItem, updateHousehold, listMembers } from "@/lib/services";
+import { savePreferences, createBill, createChore, createShoppingItem, updateHousehold } from "@/lib/services";
 import { cn } from "@/lib/utils";
-import { ChevronLeft, Lock, Plus, Check } from "lucide-react";
+import { ChevronLeft, Plus, Check, ShieldCheck } from "lucide-react";
+import { ModuleSelector } from "@/lib/modules";
+import { useAppStore, type ModuleId } from "@/store/useAppStore";
+import { getPreferences } from "@/lib/services";
 import { Input } from "@heroui/react";
 
 type Step = 1 | 2 | 3 | 4 | 5 | 6;
@@ -36,11 +39,6 @@ const PRESET_CHORES = ["Trash", "Dishes", "Laundry", "Plants"];
 const PRESET_SHOPPING = ["Milk", "Eggs", "Coffee", "Bread", "Bananas"];
 const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 
-const NAV_OPTIONS = [
-  { id: "money", label: "Money" },{ id: "bills", label: "Bills" },{ id: "budgets", label: "Budgets" },{ id: "plan", label: "Plan" },
-  { id: "activity", label: "Activity" },{ id: "calendar", label: "Calendar" },{ id: "chores", label: "Chores" },{ id: "shopping", label: "Shopping" },
-  { id: "notes", label: "Notes" },{ id: "recipes", label: "Recipes" },{ id: "trips", label: "Trips" },{ id: "tickets", label: "Tickets" },{ id: "packages", label: "Packages" },{ id: "none", label: "None" },
-];
 
 export function OnboardingWizard({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState<Step>(1);
@@ -57,12 +55,15 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
   const [customChore, setCustomChore] = useState("");
   const [shopping, setShopping] = useState<string[]>(["Milk", "Eggs"]);
   const [customShopping, setCustomShopping] = useState("");
-  const [customNav, setCustomNav] = useState("money");
+  const [customNav, setCustomNav] = useState<ModuleId>("money");
+  const [hydrated, setHydrated] = useState(false);
+  const setPrefs = useAppStore((s) => s.setPrefs);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
 
   useEffect(() => {
     (async () => {
+      try { const prefs = await getPreferences(); if (prefs?.customNav) { setCustomNav(prefs.customNav as ModuleId); setPrefs({ customNav: prefs.customNav as ModuleId }); } } catch {}
       const draft = await getMeta<any>("onboarding_draft");
       if (draft) {
         if (draft.name) setName(draft.name);
@@ -78,12 +79,16 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
         if (draft.shopping) setShopping(draft.shopping);
         if (draft.customNav) setCustomNav(draft.customNav);
       }
+      setHydrated(true);
     })();
-  }, []);
+  }, [setPrefs]);
 
   useEffect(() => {
+    if (!hydrated) return;
     setMeta("onboarding_draft", { name, color, houseName, currency, units, income, rent, dueDay, chores, choreDays, shopping, customNav }).catch(()=>{});
-  }, [name,color,houseName,currency,units,income,rent,dueDay,chores,choreDays,shopping,customNav]);
+  }, [hydrated,name,color,houseName,currency,units,income,rent,dueDay,chores,choreDays,shopping,customNav]);
+
+  function selectNav(id: ModuleId) { setCustomNav(id); setPrefs({ customNav: id }); savePreferences({ customNav: id }).catch(() => {}); }
 
   const symbol = CURRENCIES.find(c=>c.code===currency)?.symbol || "₹";
   const initial = (name.trim()[0] || "R").toUpperCase();
@@ -195,7 +200,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
           {step === 1 && (
             <div className="space-y-8">
               <div>
-                <h1 className="text-[2.2rem] leading-[1.05] sm:text-5xl md:text-6xl font-semibold tracking-tight display-serif">Make it yours.</h1>
+                <h1 className="text-[2.2rem] leading-[1.05] sm:text-5xl md:text-6xl font-semibold tracking-tight display-serif text-white">Make it yours.</h1>
                 <p className="mt-4 text-lg text-white/65">Your name and your color, so the house knows who&apos;s who.</p>
               </div>
               <div className="flex items-center gap-5">
@@ -234,7 +239,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
           {step === 2 && (
             <div className="space-y-8">
               <div>
-                <h1 className="text-[2.2rem] leading-[1.05] sm:text-5xl md:text-6xl font-semibold tracking-tight display-serif">Money, each month.</h1>
+                <h1 className="text-[2.2rem] leading-[1.05] sm:text-5xl md:text-6xl font-semibold tracking-tight display-serif text-white">Money, each month.</h1>
                 <p className="mt-4 text-lg text-white/65">A rough number is fine.</p>
               </div>
               <div className="space-y-6">
@@ -267,7 +272,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
           {step === 3 && (
             <div className="space-y-8">
               <div>
-                <h1 className="text-[2.2rem] leading-[1.05] sm:text-5xl md:text-6xl font-semibold tracking-tight display-serif">What chores does the house have?</h1>
+                <h1 className="text-[2.2rem] leading-[1.05] sm:text-5xl md:text-6xl font-semibold tracking-tight display-serif text-white">What chores does the house have?</h1>
                 <p className="mt-4 text-lg text-white/65">Pick them, then the day.</p>
               </div>
               <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
@@ -304,7 +309,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
           {step === 4 && (
             <div className="space-y-8">
               <div>
-                <h1 className="text-[2.2rem] leading-[1.05] sm:text-5xl md:text-6xl font-semibold tracking-tight display-serif">Anything you need from the store?</h1>
+                <h1 className="text-[2.2rem] leading-[1.05] sm:text-5xl md:text-6xl font-semibold tracking-tight display-serif text-white">Anything you need from the store?</h1>
                 <p className="mt-4 text-lg text-white/65">Tap what is missing. It goes on the shared list.</p>
               </div>
               <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
@@ -325,18 +330,16 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
           )}
 
           {step === 5 && (
-            <div className="space-y-8">
+            <div className="space-y-6">
               <div>
-                <h1 className="text-[2.2rem] leading-[1.05] sm:text-5xl md:text-6xl font-semibold tracking-tight display-serif">What do you open most?</h1>
-                <p className="mt-4 text-lg text-white/65">Pick one custom tab for your navigation. You can change it later.</p>
+                <h1 className="text-[2.2rem] leading-[1.05] sm:text-5xl md:text-6xl font-semibold tracking-tight display-serif text-white">What do you open most?</h1>
+                <p className="mt-4 text-lg text-white/65">It sits with your tabs. Hold it there to change it.</p>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {NAV_OPTIONS.map(o => (
-                  <button key={o.id} onClick={()=>setCustomNav(o.id)} className={cn("p-4 rounded-2xl border text-left font-medium transition-colors", customNav===o.id ? "bg-white text-[#1A1A1D] border-white" : "bg-white/[0.04] border-white/10 text-white/80 hover:bg-white/[0.08]")}>
-                    {o.label}
-                  </button>
-                ))}
+              <div className="rounded-[2rem] border border-white/10 bg-white/[0.04] p-4 sm:p-5 shadow-[0_20px_60px_rgba(0,0,0,0.35)]">
+                <ModuleSelector variant="dark" value={customNav} onChange={selectNav} label="Choose your custom tab" />
               </div>
+              <p className="text-center text-sm text-white/50">Every part of your household is included — pick the one you reach for most.</p>
+              <ChalkHouse />
             </div>
           )}
 
@@ -344,13 +347,13 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
             <div className="space-y-8">
               <div className="flex flex-col items-center text-center">
                 <div className="h-20 w-20 rounded-full flex items-center justify-center text-3xl font-semibold text-white mb-6 shadow-lg" style={{backgroundColor: color}}>{initial}</div>
-                <h1 className="text-[2.2rem] leading-[1.05] sm:text-5xl md:text-6xl font-semibold tracking-tight display-serif">Here&apos;s your house.</h1>
+                <h1 className="text-[2.2rem] leading-[1.05] sm:text-5xl md:text-6xl font-semibold tracking-tight display-serif text-white">Here&apos;s your house.</h1>
                 <p className="mt-4 text-lg text-white/65 max-w-lg">Your house is ready. Add the rest whenever you like.</p>
               </div>
               <div className="space-y-3">
                 <SummaryCard label="RENT" value={rent ? `${symbol}${Number(rent.replace(/,/g,"")||0).toLocaleString("en-IN")} · due ${dueDay}` : "Not added yet"} sub={rent ? "Added to Bills" : "Add it in Money"} onClick={()=>setStep(2)} />
-                <SummaryCard label="CHORES" value={chores.length > 0 ? `${chores.length} chores` : "Not added yet"} sub={chores.length > 0 ? chores.slice(0,3).join(", ") + (chores.length>3?"â€¦":"") : "Add who does what"} onClick={()=>setStep(3)} />
-                <SummaryCard label="SHOPPING LIST" value={shopping.length > 0 ? `${shopping.length} items` : "Not added yet"} sub={shopping.length > 0 ? shopping.slice(0,3).join(", ") + (shopping.length>3?"â€¦":"") : "Add what you need"} onClick={()=>setStep(4)} />
+                <SummaryCard label="CHORES" value={chores.length > 0 ? `${chores.length} chores` : "Not added yet"} sub={chores.length > 0 ? chores.slice(0,3).join(", ") + (chores.length>3?"…":"") : "Add who does what"} onClick={()=>setStep(3)} />
+                <SummaryCard label="SHOPPING LIST" value={shopping.length > 0 ? `${shopping.length} items` : "Not added yet"} sub={shopping.length > 0 ? shopping.slice(0,3).join(", ") + (shopping.length>3?"…":"") : "Add what you need"} onClick={()=>setStep(4)} />
               </div>
               <div className="flex justify-end pr-4"><ChalkCloudSun /></div>
             </div>
@@ -398,7 +401,7 @@ function DarkField({ label, children }: { label: string; children: React.ReactNo
   return <label className="block"><span className="block text-xs font-bold tracking-[0.16em] text-white/45 mb-2">{label}</span>{children}</label>;
 }
 function SecurityNote() {
-  return <p className="flex items-start gap-2 text-sm text-white/45"><Lock size={15} className="mt-0.5 flex-none" /><span>Relax, only your house sees this. It&apos;s encrypted and never sold. <span className="underline underline-offset-2">Privacy</span></span></p>;
+  return <p className="flex items-start gap-2 text-sm text-white/45"><ShieldCheck size={15} className="mt-0.5 flex-none" /><span>Relax, only your house sees this. <span className="underline underline-offset-2">Privacy</span></span></p>;
 }
 function SummaryCard({ label, value, sub, onClick }: { label: string; value: string; sub: string; onClick: () => void }) {
   return (

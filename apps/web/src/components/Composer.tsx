@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useAppStore } from "@/store/useAppStore";
-import { createEvent, createChore, createShoppingItem, createTransaction, createBill, createNote, getAiUsageCount, incrementAiUsage } from "@/lib/services";
+import { createEvent, createChore, createShoppingItem, createTransaction, createBill, createNote } from "@/lib/services";
 import { db, DEFAULT_HOUSEHOLD_ID } from "@/lib/db";
 import { Paperclip, Camera, Mic, Send, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,8 @@ export function Composer() {
 
   useEffect(() => { if (composerDraft) { setInput(composerDraft); setComposerDraft(""); setOpen(true); } }, [composerDraft, setComposerDraft]);
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" }); }, [messages, open]);
+  useEffect(() => { if (!open) return; const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); }; window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey); }, [open]);
+  function handleVoice() { startVoice((text) => { setInput((prev) => prev ? prev + " " + text : text); setOpen(true); }, (msg) => setMessages((m) => [...m, { role: "assistant", text: msg }])); }
 
   async function handleSubmit(text?: string) {
     const value = (text ?? input).trim();
@@ -31,15 +33,7 @@ export function Composer() {
     setMessages(m => [...m, { role: "user", text: value }]);
     setBusy(true);
     try {
-      const quota = await getAiUsageCount(DEFAULT_HOUSEHOLD_ID);
-      const limit = 10; // default free quota
-      // We count an action as an AI action for quota purposes.
-      if (quota >= limit) {
-        // Still allow local deterministic commands but show message; for simplicity we allow and note.
-        // Real enforcement is server-side; BYOK would bypass.
-      }
       const reply = await runLocalIntent(value);
-      await incrementAiUsage(DEFAULT_HOUSEHOLD_ID);
       setMessages(m => [...m, { role: "assistant", text: reply }]);
     } catch (err: any) {
       setMessages(m => [...m, { role: "assistant", text: `I couldn’t do that: ${err?.message || "unknown error"}.` }]);
@@ -50,8 +44,36 @@ export function Composer() {
 
   return (
     <>
-      {/* Floating composer bar */}
-      <div className="fixed left-1/2 -translate-x-1/2 z-40 w-[min(920px,calc(100vw-1rem))]" style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}>
+      {/* Mobile: compact FAB + bottom sheet (above the floating nav) */}
+      <div className="md:hidden">
+        {!open && (
+          <button type="button" aria-label="Open household assistant" aria-haspopup="dialog" onClick={() => setOpen(true)} className="fixed right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] shadow-float active:scale-95" style={{ bottom: "calc(5.75rem + env(safe-area-inset-bottom, 0px))" }}><Sparkles size={22} /></button>
+        )}
+        {open && (
+          <div role="dialog" aria-modal="true" aria-label="Household assistant" className="fixed inset-0 z-50">
+            <button type="button" aria-label="Close assistant" className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
+            <div className="card absolute inset-x-3 shadow-float flex max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom,0px))] flex-col overflow-hidden rounded-[1.75rem]" style={{ bottom: "calc(5.25rem + env(safe-area-inset-bottom, 0px))" }}>
+              <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)]">
+                <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)]"><Sparkles size={14} /></span><div><p className="text-sm font-semibold">Household assistant</p><p className="text-[11px] text-[var(--muted)]">Local-first · actions save to your household</p></div></div>
+                <button type="button" className="btn btn-ghost btn-sm !px-2" onClick={() => setOpen(false)} aria-label="Close"><X size={18} /></button>
+              </div>
+              <div className="overflow-auto p-4 space-y-3">
+                {messages.map((m, i) => (<div key={i} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}><div className={cn("max-w-[88%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap", m.role === "user" ? "bg-[var(--accent)] text-[var(--accent-contrast)] rounded-br-md" : "bg-[var(--surface-2)] border border-[var(--line)] text-[var(--ink)] rounded-bl-md")}>{m.text}</div></div>))}
+                {busy && <div className="text-xs text-[var(--muted)]">Thinking…</div>}
+              </div>
+              <div className="flex items-center gap-1 border-t border-[var(--line)] p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]">
+                <button type="button" className="btn btn-ghost !px-3 !py-3" aria-label="Attach image or file" onClick={() => handleAttach("file")}><Paperclip size={18} /></button>
+                <button type="button" className="btn btn-ghost !px-3 !py-3" aria-label="Camera" onClick={() => handleAttach("camera")}><Camera size={18} /></button>
+                <input aria-label="Ask the household assistant" autoFocus className="input !min-h-[44px] flex-1 min-w-0" placeholder="Add an event or ask anything" value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSubmit(); } }} />
+                <button type="button" className="btn btn-ghost !px-3 !py-3" aria-label="Voice input" onClick={handleVoice}><Mic size={18} /></button>
+                <button type="button" className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] disabled:opacity-50" onClick={() => handleSubmit()} disabled={!input.trim() || busy} aria-label="Send"><Send size={17} /></button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+      {/* Desktop floating composer bar */}
+      <div className="hidden md:block fixed left-1/2 -translate-x-1/2 z-40 w-[min(920px,calc(100vw-1rem))]" style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}>
         {open && (
           <div className="mb-3 card overflow-hidden shadow-float">
             <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)] bg-white/50">
@@ -118,22 +140,15 @@ async function handleAttach(mode: "file" | "camera") {
   input.click();
 }
 
-function handleVoice() {
+function startVoice(onText: (text: string) => void, onError: (msg: string) => void) {
   const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-  if (!SR) { alert("Voice input is not supported in this browser. You can still type your request."); return; }
+  if (!SR) { onError("Voice input is not supported in this browser. You can still type your request."); return; }
   const rec = new SR();
   rec.lang = "en-IN";
   rec.interimResults = false;
   rec.maxAlternatives = 1;
-  rec.onresult = (e: any) => {
-    const text = e.results?.[0]?.[0]?.transcript;
-    if (text) {
-      const el = document.querySelector('input[placeholder="Add an event or ask anything"]') as HTMLInputElement | null;
-      if (el) { el.value = text; el.dispatchEvent(new Event("input", { bubbles: true })); }
-      alert(`Heard: "${text}". Press Enter to send.`);
-    }
-  };
-  rec.onerror = () => alert("Voice capture failed. Please try again or type your request.");
+  rec.onresult = (e: any) => { const text = e.results?.[0]?.[0]?.transcript; if (text) onText(text); };
+  rec.onerror = () => onError("Voice capture failed. Please try again or type your request.");
   rec.start();
 }
 
