@@ -10,7 +10,7 @@ import {
   createChore, toggleChore, deleteChore, createShoppingItem, toggleShoppingItem, deleteShoppingItem,
   createNote, updateNote, deleteNote, createTransaction, deleteTransaction, createBill, updateBill, markBillPaid, deleteBill,
   upsertBudget, createSavingsPlan, contributeSavings, createTrip, deleteTrip, createTicket, deleteTicket,
-  createPackage, updatePackage, deletePackage, createRecipe, deleteRecipe, listActivity
+  createPackage, updatePackage, deletePackage, createRecipe, deleteRecipe, updateTrip, listActivity
 } from "@/lib/services";
 import { Plus, Trash2, CheckCircle2, Circle, Search, ChevronRight, TrendingUp, PiggyBank, Plane, Ticket as TicketIcon, Package as PackageIcon, StickyNote, ChefHat, Wallet, Receipt, CalendarDays, ShoppingCart, CheckSquare, Activity, ArrowLeft, Pencil } from "lucide-react";
 import { Input, TextArea } from "@heroui/react";
@@ -433,20 +433,32 @@ function SavingsModule() {
 function TripsModule() {
   const trips = useLiveQuery(() => db.trips.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
   const [name, setName] = useState(""); const [destination, setDestination] = useState(""); const [startDate, setStartDate] = useState(""); const [endDate, setEndDate] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
   const list = trips.filter(t=>!t.deletedAt).sort((a,b)=>a.startDate.localeCompare(b.startDate));
-  async function add(e: React.FormEvent){ e.preventDefault(); if(!name.trim()||!destination.trim()||!startDate||!endDate) return; await createTrip({ name:name.trim(), destination:destination.trim(), startDate, endDate, travelerIds:[], notes:"", itinerary:[] }); setName(""); setDestination(""); setStartDate(""); setEndDate(""); }
+  function resetForm() { setEditingId(null); setName(""); setDestination(""); setStartDate(""); setEndDate(""); }
+  function editTrip(t: typeof list[number]) { setEditingId(t.id); setName(t.name); setDestination(t.destination); setStartDate(t.startDate); setEndDate(t.endDate); }
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim() || !destination.trim() || !startDate || !endDate || endDate < startDate) return;
+    const data = { name: name.trim(), destination: destination.trim(), startDate, endDate };
+    if (editingId) await updateTrip(editingId, data); else await createTrip({ ...data, travelerIds: [], notes: "", itinerary: [] });
+    resetForm();
+  }
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[0.9fr_1.1fr] gap-6">
       <div className="card p-5">
-        <h3 className="font-semibold mb-4">Plan a trip</h3>
+        <h3 className="font-semibold mb-4">{editingId ? "Edit trip" : "Plan a trip"}</h3>
         <form onSubmit={add} className="space-y-3">
-          <Field label="Trip name"><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Goa Weekend" /></Field>
-          <Field label="Destination"><Input variant="secondary" className="input" value={destination} onChange={e=>setDestination(e.target.value)} placeholder="City, Country" /></Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Start"><Input variant="secondary" className="input" type="date" value={startDate} onChange={e=>setStartDate(e.target.value)} /></Field>
-            <Field label="End"><Input variant="secondary" className="input" type="date" value={endDate} onChange={e=>setEndDate(e.target.value)} /></Field>
+          <Field label="Trip name"><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Goa Weekend" required /></Field>
+          <Field label="Destination"><Input variant="secondary" className="input" value={destination} onChange={e=>setDestination(e.target.value)} placeholder="City, Country" required /></Field>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="Start"><Input variant="secondary" className="input" type="date" value={startDate} onChange={e=>setStartDate(e.target.value)} required /></Field>
+            <Field label="End"><Input variant="secondary" className="input" type="date" min={startDate || undefined} value={endDate} onChange={e=>setEndDate(e.target.value)} required /></Field>
           </div>
-          <button className="btn btn-primary w-full" type="submit"><Plus size={16}/> Create trip</button>
+          <div className="flex gap-2">
+            <button className="btn btn-primary flex-1" type="submit"><Plus size={16}/> {editingId ? "Save changes" : "Create trip"}</button>
+            {editingId && <button className="btn btn-ghost" type="button" onClick={resetForm}>Cancel</button>}
+          </div>
         </form>
       </div>
       <div className="card p-5">
@@ -457,12 +469,15 @@ function TripsModule() {
             const days = Math.ceil((new Date(t.startDate+"T00:00:00").getTime() - new Date(new Date().toDateString()).getTime())/86400000);
             return (
               <div key={t.id} className="p-4 rounded-2xl border border-[var(--line)] bg-white/40 flex items-start justify-between gap-3">
-                <div>
+                <div className="min-w-0 flex-1">
                   <p className="font-medium">{t.name}</p>
                   <p className="text-sm text-[var(--muted)]">{t.destination}</p>
-                  <p className="text-xs text-[var(--muted)] mt-1">{relativeDay(t.startDate)} â†’ {relativeDay(t.endDate)} {days>=0?`Â· in ${days} days`:""}</p>
+                  <p className="text-xs text-[var(--muted)] mt-1">{relativeDay(t.startDate)} → {relativeDay(t.endDate)} {days>=0 ? "· in " + days + " days" : ""}</p>
                 </div>
-                <button className="btn btn-ghost btn-sm !px-2 text-[var(--muted)]" onClick={()=>deleteTrip(t.id)}><Trash2 size={15}/></button>
+                <div className="flex items-center gap-1">
+                  <button className="btn btn-ghost btn-sm !px-2" onClick={()=>editTrip(t)} aria-label={"Edit " + t.name} title="Edit trip"><Pencil size={15}/></button>
+                  <button className="btn btn-ghost btn-sm !px-2 text-[var(--muted)]" onClick={()=>deleteTrip(t.id)} aria-label={"Delete " + t.name}><Trash2 size={15}/></button>
+                </div>
               </div>
             );
           })}
@@ -471,7 +486,6 @@ function TripsModule() {
     </div>
   );
 }
-
 function TicketsModule() {
   const tickets = useLiveQuery(() => db.tickets.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
   const [title, setTitle] = useState(""); const [type, setType] = useState<"flight"|"train"|"bus"|"event"|"other">("flight"); const [reference, setReference] = useState(""); const [dateTime, setDateTime] = useState(""); const [location, setLocation] = useState("");
