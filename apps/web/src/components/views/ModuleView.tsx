@@ -12,7 +12,7 @@ import {
   upsertBudget, createSavingsPlan, contributeSavings, createTrip, deleteTrip, createTicket, deleteTicket,
   createPackage, updatePackage, deletePackage, createRecipe, deleteRecipe, listActivity
 } from "@/lib/services";
-import { Plus, Trash2, CheckCircle2, Circle, Search, ChevronRight, TrendingUp, PiggyBank, Plane, Ticket as TicketIcon, Package as PackageIcon, StickyNote, ChefHat, Wallet, Receipt, CalendarDays, ShoppingCart, CheckSquare, Activity, ArrowLeft } from "lucide-react";
+import { Plus, Trash2, CheckCircle2, Circle, Search, ChevronRight, TrendingUp, PiggyBank, Plane, Ticket as TicketIcon, Package as PackageIcon, StickyNote, ChefHat, Wallet, Receipt, CalendarDays, ShoppingCart, CheckSquare, Activity, ArrowLeft, Pencil } from "lucide-react";
 import { Input, TextArea } from "@heroui/react";
 
 export function ModuleView({ module }: { module: ModuleId }) {
@@ -269,22 +269,38 @@ function BillsModule() {
   const { prefs } = useAppStore();
   const currency = household?.currency || "INR"; const locale = prefs.locale || "en-IN";
   const [name, setName] = useState(""); const [amount, setAmount] = useState(""); const [dueDate, setDueDate] = useState(""); const [provider, setProvider] = useState(""); const [assigneeId, setAssigneeId] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
   const list = bills.filter(b=>!b.deletedAt).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
-  const mask = (v:string) => prefs.privacyMode ? "â€¢â€¢â€¢â€¢" : v;
-  async function add(e: React.FormEvent){ e.preventDefault(); const minor = Math.round(parseFloat(amount||"0")*100); if(!name.trim()||!minor||!dueDate) return; await createBill({ name:name.trim(), amountMinor:minor, currency, dueDate, provider:provider||undefined, assigneeId:assigneeId||undefined }); setName(""); setAmount(""); setDueDate(""); setProvider(""); }
+  const mask = (v:string) => prefs.privacyMode ? "••••" : v;
+  function resetForm() { setEditingId(null); setName(""); setAmount(""); setDueDate(""); setProvider(""); setAssigneeId(""); }
+  function editBill(b: typeof list[number]) {
+    setEditingId(b.id); setName(b.name); setAmount(String(b.amountMinor / 100)); setDueDate(b.dueDate);
+    setProvider(b.provider || ""); setAssigneeId(b.assigneeId || "");
+  }
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    const minor = Math.round(Number(amount) * 100);
+    if (!name.trim() || !Number.isFinite(minor) || minor <= 0 || !dueDate) return;
+    const data = { name: name.trim(), amountMinor: minor, currency, dueDate, provider: provider.trim() || undefined, assigneeId: assigneeId || undefined };
+    if (editingId) await updateBill(editingId, data); else await createBill(data);
+    resetForm();
+  }
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[0.9fr_1.1fr] gap-6">
       <div className="card p-5">
-        <h3 className="font-semibold mb-4">Add bill</h3>
+        <h3 className="font-semibold mb-4">{editingId ? "Edit bill" : "Add bill"}</h3>
         <form onSubmit={add} className="space-y-3">
-          <Field label="Bill name"><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Electricity" /></Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Amount"><Input variant="secondary" className="input" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0.00" /></Field>
-            <Field label="Due date"><Input variant="secondary" className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} /></Field>
+          <Field label="Bill name"><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Electricity" required /></Field>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="Amount"><Input variant="secondary" className="input" type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0.00" required /></Field>
+            <Field label="Due date"><Input variant="secondary" className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} required /></Field>
           </div>
           <Field label="Provider"><Input variant="secondary" className="input" value={provider} onChange={e=>setProvider(e.target.value)} placeholder="Optional" /></Field>
           <Field label="Assign to"><select className="input" value={assigneeId} onChange={e=>setAssigneeId(e.target.value)}><option value="">Anyone</option>{members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></Field>
-          <button className="btn btn-primary w-full" type="submit"><Plus size={16}/> Add bill</button>
+          <div className="flex gap-2">
+            <button className="btn btn-primary flex-1" type="submit"><Plus size={16}/> {editingId ? "Save changes" : "Add bill"}</button>
+            {editingId && <button className="btn btn-ghost" type="button" onClick={resetForm}>Cancel</button>}
+          </div>
         </form>
       </div>
       <div className="card p-5">
@@ -292,17 +308,20 @@ function BillsModule() {
         <div className="divide-y divide-[var(--line)]">
           {list.length===0 && <Empty title="No bills yet" hint="Add a bill to track due dates and payments." />}
           {list.map(b => (
-            <div key={b.id} className="flex items-center gap-3 py-3">
+            <div key={b.id} className="flex flex-wrap sm:flex-nowrap items-center gap-3 py-3">
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <p className="font-medium truncate">{b.name}</p>
                   <span className={cn("badge", b.status==="paid"?"text-green-700 border-green-200 bg-green-50": b.status==="overdue"?"text-red-700 border-red-200 bg-red-50": b.status==="due"?"text-amber-700 border-amber-200 bg-amber-50":"")}>{b.status}</span>
                 </div>
-                <p className="text-xs text-[var(--muted)] mt-0.5">{b.provider ? `${b.provider} Â· ` : ""}Due {relativeDay(b.dueDate)} {b.assigneeId ? `Â· ${members.find(m=>m.id===b.assigneeId)?.name||""}`:""}</p>
+                <p className="text-xs text-[var(--muted)] mt-0.5">{b.provider ? `${b.provider} · ` : ""}Due {relativeDay(b.dueDate)} {b.assigneeId ? `· ${members.find(m=>m.id===b.assigneeId)?.name||""}`:""}</p>
               </div>
               <p className="font-semibold tabular-nums">{mask(formatMoneyMinor(b.amountMinor,b.currency,locale))}</p>
-              {b.status!=="paid" && <button className="btn btn-secondary btn-sm" onClick={()=>markBillPaid(b.id)}>Mark paid</button>}
-              <button className="btn btn-ghost btn-sm !px-2 text-[var(--muted)]" onClick={()=>deleteBill(b.id)}><Trash2 size={15}/></button>
+              <div className="flex items-center gap-1">
+                <button className="btn btn-ghost btn-sm !px-2" onClick={()=>editBill(b)} aria-label={`Edit ${b.name}`} title="Edit bill"><Pencil size={15}/></button>
+                {b.status!=="paid" && <button className="btn btn-secondary btn-sm" onClick={()=>markBillPaid(b.id)}>Mark paid</button>}
+                <button className="btn btn-ghost btn-sm !px-2 text-[var(--muted)]" onClick={()=>deleteBill(b.id)} aria-label={`Delete ${b.name}`}><Trash2 size={15}/></button>
+              </div>
             </div>
           ))}
         </div>
