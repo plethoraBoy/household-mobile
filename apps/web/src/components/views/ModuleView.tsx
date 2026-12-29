@@ -10,7 +10,7 @@ import {
   createChore, toggleChore, deleteChore, createShoppingItem, toggleShoppingItem, deleteShoppingItem,
   createNote, updateNote, deleteNote, createTransaction, deleteTransaction, createBill, updateBill, markBillPaid, deleteBill,
   upsertBudget, createSavingsPlan, contributeSavings, createTrip, deleteTrip, createTicket, updateTicket, deleteTicket,
-  createPackage, updatePackage, deletePackage, createRecipe, deleteRecipe, updateTrip, listActivity
+  createPackage, updatePackage, deletePackage, createRecipe, updateRecipe, deleteRecipe, updateTrip, listActivity
 } from "@/lib/services";
 import { Plus, Trash2, CheckCircle2, Circle, Search, ChevronRight, TrendingUp, PiggyBank, Plane, Ticket as TicketIcon, Package as PackageIcon, StickyNote, ChefHat, Wallet, Receipt, CalendarDays, ShoppingCart, CheckSquare, Activity, ArrowLeft, Pencil } from "lucide-react";
 import { Input, TextArea } from "@heroui/react";
@@ -597,18 +597,39 @@ function PackagesModule() {
 function RecipesModule() {
   const recipes = useLiveQuery(() => db.recipes.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
   const [title, setTitle] = useState(""); const [ingredients, setIngredients] = useState(""); const [steps, setSteps] = useState(""); const [servings, setServings] = useState("4");
+  const [editingId, setEditingId] = useState<string | null>(null);
   const list = recipes.filter(r=>!r.deletedAt).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
-  async function add(e: React.FormEvent){ e.preventDefault(); if(!title.trim()) return; await createRecipe({ title:title.trim(), description:"", servings: parseInt(servings||"4",10), category:"Dinner", ingredients: ingredients.split("\n").map(s=>s.trim()).filter(Boolean).map(name=>({name})), steps: steps.split("\n").map(s=>s.trim()).filter(Boolean), tags:[], source:"manual" }); setTitle(""); setIngredients(""); setSteps(""); }
+  function resetForm() { setEditingId(null); setTitle(""); setIngredients(""); setSteps(""); setServings("4"); }
+  function editRecipe(r: typeof list[number]) {
+    setEditingId(r.id); setTitle(r.title); setServings(String(r.servings || 4));
+    setIngredients(r.ingredients.map(ing=>ing.name).join("\n")); setSteps(r.steps.join("\n"));
+  }
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) return;
+    const data = {
+      title: title.trim(),
+      servings: Math.max(1, parseInt(servings || "4", 10) || 4),
+      ingredients: ingredients.split("\n").map(value=>value.trim()).filter(Boolean).map(name=>({name})),
+      steps: steps.split("\n").map(value=>value.trim()).filter(Boolean),
+    };
+    if (editingId) await updateRecipe(editingId, data);
+    else await createRecipe({ ...data, description: "", category: "Dinner", tags: [], source: "manual" });
+    resetForm();
+  }
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[0.9fr_1.1fr] gap-6">
       <div className="card p-5">
-        <h3 className="font-semibold mb-4">Add recipe</h3>
+        <h3 className="font-semibold mb-4">{editingId ? "Edit recipe" : "Add recipe"}</h3>
         <form onSubmit={add} className="space-y-3">
-          <Field label="Title"><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Recipe name" /></Field>
+          <Field label="Title"><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Recipe name" required /></Field>
           <Field label="Servings"><Input variant="secondary" className="input" type="number" min="1" value={servings} onChange={e=>setServings(e.target.value)} /></Field>
-          <Field label="Ingredients (one per line)"><TextArea variant="secondary" className="input min-h-[120px]" value={ingredients} onChange={e=>setIngredients(e.target.value)} placeholder="Pasta&#10;Tomato puree&#10;Garlic" /></Field>
-          <Field label="Steps (one per line)"><TextArea variant="secondary" className="input min-h-[120px]" value={steps} onChange={e=>setSteps(e.target.value)} placeholder="Boil pasta&#10;Make sauce&#10;Combine and serve" /></Field>
-          <button className="btn btn-primary w-full" type="submit"><Plus size={16}/> Save recipe</button>
+          <Field label="Ingredients (one per line)"><TextArea variant="secondary" className="input min-h-[120px]" value={ingredients} onChange={e=>setIngredients(e.target.value)} placeholder={"Pasta\nTomato puree\nGarlic"} /></Field>
+          <Field label="Steps (one per line)"><TextArea variant="secondary" className="input min-h-[120px]" value={steps} onChange={e=>setSteps(e.target.value)} placeholder={"Boil pasta\nMake sauce\nCombine and serve"} /></Field>
+          <div className="flex gap-2">
+            <button className="btn btn-primary flex-1" type="submit"><Plus size={16}/> {editingId ? "Save changes" : "Save recipe"}</button>
+            {editingId && <button className="btn btn-ghost" type="button" onClick={resetForm}>Cancel</button>}
+          </div>
         </form>
       </div>
       <div className="card p-5">
@@ -618,20 +639,23 @@ function RecipesModule() {
           {list.map(r => (
             <details key={r.id} className="p-4 rounded-2xl border border-[var(--line)] bg-white/40 group">
               <summary className="cursor-pointer list-none flex items-start justify-between gap-3">
-                <div>
+                <div className="min-w-0 flex-1">
                   <p className="font-medium">{r.title}</p>
-                  <p className="text-sm text-[var(--muted)]">{r.category || "Recipe"} Â· {r.servings || 0} servings Â· {r.ingredients.length} ingredients</p>
+                  <p className="text-sm text-[var(--muted)]">{r.category || "Recipe"} · {r.servings || 0} servings · {r.ingredients.length} ingredients</p>
                 </div>
-                <button className="btn btn-ghost btn-sm !px-2 text-[var(--muted)]" onClick={(e)=>{e.preventDefault(); deleteRecipe(r.id);}}><Trash2 size={15}/></button>
+                <div className="flex items-center gap-1">
+                  <button className="btn btn-ghost btn-sm !px-2" onClick={(e)=>{e.preventDefault(); editRecipe(r);}} aria-label={"Edit " + r.title} title="Edit recipe"><Pencil size={15}/></button>
+                  <button className="btn btn-ghost btn-sm !px-2 text-[var(--muted)]" onClick={(e)=>{e.preventDefault(); deleteRecipe(r.id);}} aria-label={"Delete " + r.title}><Trash2 size={15}/></button>
+                </div>
               </summary>
               <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                 <div>
                   <p className="font-semibold mb-2">Ingredients</p>
-                  <ul className="space-y-1 text-[var(--muted)]">{r.ingredients.map((ing,i)=><li key={i}>â€¢ {ing.quantity?`${ing.quantity} `:""}{ing.unit?`${ing.unit} `:""}{ing.name}</li>)}</ul>
+                  <ul className="space-y-1 text-[var(--muted)]">{r.ingredients.map((ing,i)=><li key={i}>• {ing.quantity?ing.quantity + " ":""}{ing.unit?ing.unit + " ":""}{ing.name}</li>)}</ul>
                 </div>
                 <div>
                   <p className="font-semibold mb-2">Steps</p>
-                  <ol className="space-y-1 text-[var(--muted)] list-decimal list-inside">{r.steps.map((s,i)=><li key={i}>{s}</li>)}</ol>
+                  <ol className="space-y-1 text-[var(--muted)] list-decimal list-inside">{r.steps.map((step,i)=><li key={i}>{step}</li>)}</ol>
                 </div>
               </div>
             </details>
@@ -641,7 +665,6 @@ function RecipesModule() {
     </div>
   );
 }
-
 function ActivityModule() {
   const items = useLiveQuery(() => db.activity.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).reverse().sortBy("createdAt"), []) ?? [];
   return (
