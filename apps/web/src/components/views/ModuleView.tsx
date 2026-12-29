@@ -225,7 +225,7 @@ function MoneyModule() {
         <div className="card p-5">
           <h3 className="font-semibold mb-4">Log transaction</h3>
           <form onSubmit={add} className="space-y-3">
-            <div className="flex gap-2">{(["expense","income"] as const).map(t => <button type="button" key={t} onClick={()=>setType(t)} className={cn("px-4 py-2 rounded-full text-sm font-semibold border", type===t?"bg-[#1A1A1D] text-white border-[#1A1A1D]":"bg-white/60 border-[var(--line)]")}>{t[0].toUpperCase()+t.slice(1)}</button>)}</div>
+            <div className="flex gap-2">{(["expense","income"] as const).map(t => <button type="button" key={t} onClick={()=>setType(t)} className={cn("px-4 py-2 rounded-full text-sm font-semibold border", type===t?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")}>{t[0].toUpperCase()+t.slice(1)}</button>)}</div>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Amount"><input className="input" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0.00" /></Field>
               <Field label="Date"><input className="input" type="date" value={date} onChange={e=>setDate(e.target.value)} /></Field>
