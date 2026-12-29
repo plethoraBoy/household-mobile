@@ -65,7 +65,7 @@ export function TodayView() {
 
   const nextBill = upcomingBills.sort((a,b)=>a.dueDate.localeCompare(b.dueDate))[0];
 
-  function mask(v: string) { return prefs.privacyMode ? "â€¢â€¢â€¢â€¢" : v; }
+  function mask(v: string) { return prefs.privacyMode ? "••••" : v; }
 
   const memberFilters = [{ id: "all" as const, label: "All" }, ...members.map(m => ({ id: m.id as string, label: m.isYou ? "W" : m.initials, full: m.name, color: m.color }))];
 
@@ -82,7 +82,7 @@ export function TodayView() {
           <h1 className="mt-2 text-[2rem] leading-[1.05] sm:text-4xl md:text-5xl font-semibold tracking-tight text-[var(--ink)] display-serif">
             {greeting}, {greetingName}.
           </h1>
-          <p className="mt-2 text-[var(--muted)]">Hereâ€™s whatâ€™s happening at {household?.name || "home"} today.</p>
+          <p className="mt-2 text-[var(--muted)]">Here’s what’s happening at {household?.name || "home"} today.</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center gap-1 bg-white/70 border border-[var(--line)] rounded-full p-1 overflow-x-auto no-scrollbar max-w-full">
@@ -125,7 +125,7 @@ export function TodayView() {
                     <h2 className="mt-3 text-2xl md:text-3xl font-semibold tracking-tight display-serif">{nextEvent.title}</h2>
                     <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-[var(--muted)]">
                       {nextEvent.location && <span className="inline-flex items-center gap-1.5"><MapPin size={15} />{nextEvent.location}</span>}
-                      <span className="inline-flex items-center gap-1.5"><Clock size={15} />{formatTimeLabel(new Date(nextEvent.start))} â€“ {formatTimeLabel(new Date(nextEvent.end))}</span>
+                      <span className="inline-flex items-center gap-1.5"><Clock size={15} />{formatTimeLabel(new Date(nextEvent.start))} – {formatTimeLabel(new Date(nextEvent.end))}</span>
                     </div>
                     <div className="mt-4 flex items-center gap-2">
                       {nextEvent.assigneeIds.map(id => {
@@ -153,14 +153,14 @@ export function TodayView() {
           <div className="card p-6">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <h3 className="text-lg font-semibold">Todayâ€™s checklist</h3>
+                <h3 className="text-lg font-semibold">Today’s checklist</h3>
                 <p className="text-sm text-[var(--muted)] mt-0.5">Chores, reminders, and bills that need attention.</p>
               </div>
               <button className="btn btn-ghost btn-sm" onClick={() => openModal({type:"chore"})}><Plus size={15}/> Add</button>
             </div>
             <div className="mt-4 divide-y divide-[var(--line)]">
               {todaysChores.length === 0 && upcomingBills.filter(b=>b.status!=="paid").slice(0,1).length === 0 && (
-                <div className="py-8 text-center text-sm text-[var(--muted)]">All clear for today. âœ¨</div>
+                <div className="py-8 text-center text-sm text-[var(--muted)]">All clear for today. ✨</div>
               )}
               {todaysChores.map((chore) => {
                 const m = members.find(x => chore.assigneeIds.includes(x.id));
@@ -184,7 +184,7 @@ export function TodayView() {
               {upcomingBills.filter(b => b.status === "due" || b.status === "overdue").slice(0,2).map(bill => (
                 <div key={bill.id} className="flex items-center gap-3 py-3.5">
                   <span className="text-amber-600"><Receipt size={20} /></span>
-                  <span className="flex-1 text-[15px]">{bill.name} <span className="text-[var(--muted)]">Â· {mask(formatMoneyMinor(bill.amountMinor, bill.currency, locale))}</span></span>
+                  <span className="flex-1 text-[15px]">{bill.name} <span className="text-[var(--muted)]">· {mask(formatMoneyMinor(bill.amountMinor, bill.currency, locale))}</span></span>
                   <span className={cn("badge", bill.status === "overdue" ? "text-red-700 border-red-200 bg-red-50" : "text-amber-700 border-amber-200 bg-amber-50")}>{bill.status}</span>
                   <button className="btn btn-ghost btn-sm" onClick={() => markBillPaid(bill.id)}>Mark paid</button>
                 </div>
@@ -193,7 +193,7 @@ export function TodayView() {
             {tomorrowChores.length > 0 && (
               <div className="mt-4 pt-4 border-t border-[var(--line)]">
                 <p className="text-xs font-semibold tracking-wide uppercase text-[var(--muted)]">Tomorrow</p>
-                <p className="mt-2 text-sm text-[var(--muted)]">{tomorrowChores.map(c=>c.title).join(" Â· ")}</p>
+                <p className="mt-2 text-sm text-[var(--muted)]">{tomorrowChores.map(c=>c.title).join(" · ")}</p>
               </div>
             )}
           </div>
@@ -261,7 +261,7 @@ export function TodayView() {
               {nextBill && (
                 <div className="mt-4 text-sm">
                   <p className="font-medium text-[var(--ink)] truncate">{nextBill.name}</p>
-                  <p className="text-[var(--muted)] tabular-nums">{mask(formatMoneyMinor(nextBill.amountMinor, nextBill.currency, locale))} Â· {new Date(nextBill.dueDate+"T00:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"})}</p>
+                  <p className="text-[var(--muted)] tabular-nums">{mask(formatMoneyMinor(nextBill.amountMinor, nextBill.currency, locale))} · {new Date(nextBill.dueDate+"T00:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"})}</p>
                 </div>
               )}
             </button>
@@ -275,9 +275,9 @@ export function TodayView() {
               </div>
               <div className="flex-1">
                 <h3 className="font-semibold text-lg display-serif">Ask your household assistant</h3>
-                <p className="mt-1 text-sm text-[var(--muted)]">Try a natural command â€” it will create real records.</p>
+                <p className="mt-1 text-sm text-[var(--muted)]">Try a natural command — it will create real records.</p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {["Add milk to shopping", "Log â‚¹250 for coffee", "What's due this week?"].map(s => (
+                  {["Add milk to shopping", "Log ₹250 for coffee", "What's due this week?"].map(s => (
                     <button key={s} className="px-3 py-1.5 rounded-full bg-white/70 border border-[var(--line)] text-xs font-medium hover:bg-white" onClick={() => setComposerDraft(s)}>
                       {s}
                     </button>
@@ -296,7 +296,7 @@ export function TodayView() {
                 <p className="mt-2 text-lg font-medium display-serif">Small routines make a happy household.</p>
               </div>
               <div className="flex gap-2 text-2xl opacity-70 select-none" aria-hidden>
-                <span>ðŸª´</span><span>â˜•</span><span>ðŸ§º</span><span>ðŸž</span>
+                <span>🪴</span><span>☕</span><span>🧺</span><span>🍞</span>
               </div>
             </div>
           </div>
