@@ -6,6 +6,17 @@ A local-first Shared Household & Life OS for managing a household's calendar, ch
 
 ## What’s implemented (this workspace)
 
+Everything below is available to everyone for free — there are no premium features, subscriptions, paywalls, locked modules or usage limits anywhere in the app.
+
+- **Today dashboard (command centre):** time-aware greeting, date + household name, member filter (Everyone / individual), search, notifications/settings/privacy/quick-add, clickable KPI cards, schedule & up-next with countdown, chores completable inline, events editable inline, financial overview (income vs expenses chart, spending by category, this-week chart, budgets), shopping overview + quick-add, pantry watch, savings goals, upcoming trips/tickets/packages/maintenance, recent activity feed. Widgets can be shown/hidden and reordered; preferences persist locally.
+- **Money:** transactions, bills (paying a bill creates exactly one matching transaction, atomically and idempotently; recurring bills schedule their next occurrence), budgets (recalculated from eligible non-deleted expenses), savings goals. All money is stored as integer minor units in the household currency; amounts are masked in privacy mode; no balance is invented when no income is logged.
+- **Home management:** Pantry inventory (stock, low-stock alerts, expiry, add low-stock items to shopping), Weekly Meal Planner (breakfast/lunch/snacks/dinner, linked recipes, generates a shopping list skipping ingredients already in the pantry), Home Upkeep/assets (warranty & service reminders, service history), Document Vault (PDF/image/text/CSV up to 5 MB stored only on this device; executables rejected), Household Expense Sharing (split expenses, who-owes-whom balances, settlements), Reports (CSV exports: transactions, monthly summary, chores, shopping, budgets, savings, pantry, activity).
+- **Validation:** shared strict Zod schemas validate every create/update in the service layer; forms show friendly inline errors (e.g. “Amount must be greater than zero”, “End time must be later than start time”), disable submit while saving and prevent double submission.
+- Global search across chores, shopping, events, notes, recipes, bills, transactions, trips, packages and pantry items.
+
+### Mobile navigation
+A fixed floating bottom nav (Today, Calendar, House, Custom/More) with Lucide icons sits above the safe-area inset on every main module. Long-press the custom tab to change it; it never overlaps the assistant composer.
+
 - **Next.js web app** (`apps/web`) with warm, frosted-card UI matching the reference direction (light + dark theme, responsive).
 - **Onboarding wizard** (dark obsidian/amber flow): Profile & House Identity, Monthly Money Setup, Chores Picker, Shopping List Picker, Tab Customizer, Summary/Ready screen. First-time shows wizard; returning users skip to Today. “Re-run setup / Edit House” in Settings.
 - **Core screens:** Today, Calendar, House, Board (Kanban, local-first), module screens (Money, Bills, Budgets, Savings Plans, Chores, Shopping, Notes, Recipes, Trips, Tickets, Packages, Activity).

@@ -5,7 +5,7 @@ import { db, DEFAULT_HOUSEHOLD_ID } from "@/lib/db";
 import { useAppStore, type ModuleId } from "@/store/useAppStore";
 import { formatMoneyMinor, monthKey } from "@household/shared";
 import { cn } from "@/lib/utils";
-import { CalendarDays, CheckSquare, ShoppingCart, StickyNote, ChefHat, Wallet, Receipt, PiggyBank, TrendingUp, Activity, Plane, Ticket, Package, ChevronRight, LayoutGrid, Sparkles } from "lucide-react";
+import { CalendarDays, CheckSquare, ShoppingCart, StickyNote, ChefHat, Wallet, Receipt, PiggyBank, TrendingUp, Activity, Plane, Ticket, Package, ChevronRight, LayoutGrid, Sparkles, Boxes, UtensilsCrossed, Wrench, FolderLock, Users, FileBarChart } from "lucide-react";
 import { Button } from "@heroui/react";
 
 export function HouseView() {
@@ -23,6 +23,10 @@ export function HouseView() {
   const trips = useLiveQuery(() => db.trips.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
   const tickets = useLiveQuery(() => db.tickets.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
   const packages = useLiveQuery(() => db.packages.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const inventory = useLiveQuery(() => db.inventory.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const mealPlan = useLiveQuery(() => db.mealPlan.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const maintenance = useLiveQuery(() => db.maintenance.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const documents = useLiveQuery(() => db.documents.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
 
   const currency = household?.currency || "INR";
   const locale = prefs.locale || "en-IN";
@@ -199,6 +203,27 @@ export function HouseView() {
               <p className="text-sm text-[var(--muted)]">{item.sub}</p>
             </button>
           );})}
+        </div>
+      </section>
+
+      {/* Home management */}
+      <section>
+        <h2 className="text-xl font-semibold mb-4 display-serif">Home management</h2>
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
+          {[
+            { id: "inventory" as ModuleId, label: "Pantry", icon: Boxes, value: String(inventory.filter(i=>!i.deletedAt).length), sub: "items tracked" },
+            { id: "meals" as ModuleId, label: "Meal Plan", icon: UtensilsCrossed, value: String(mealPlan.filter(x=>!x.deletedAt).length), sub: "meals planned" },
+            { id: "maintenance" as ModuleId, label: "Home Upkeep", icon: Wrench, value: String(maintenance.filter(x=>!x.deletedAt).length), sub: "assets & warranty" },
+            { id: "documents" as ModuleId, label: "Documents", icon: FolderLock, value: String(documents.filter(x=>!x.deletedAt).length), sub: "files stored" },
+            { id: "sharing" as ModuleId, label: "Sharing", icon: Users, value: "Split", sub: "expenses fairly" },
+            { id: "reports" as ModuleId, label: "Reports", icon: FileBarChart, value: "CSV", sub: "export data" },
+          ].map(item => { const Icon = item.icon; return (
+            <button key={item.id} onClick={() => openModule(item.id)} className="card p-5 text-left hover:shadow-float transition-all">
+              <div className="flex items-center justify-between"><div className="h-10 w-10 rounded-2xl bg-[#F3ECE7] flex items-center justify-center"><Icon size={18} className="text-[#4f4a46]" /></div><ChevronRight size={16} className="text-[var(--muted)]" /></div>
+              <p className="mt-4 font-semibold">{item.label}</p>
+              <p className="mt-1 text-lg font-semibold tabular-nums">{item.value}</p>
+              <p className="text-sm text-[var(--muted)]">{item.sub}</p>
+            </button> );})}
         </div>
       </section>
 

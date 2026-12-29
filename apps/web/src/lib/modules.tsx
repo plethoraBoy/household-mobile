@@ -4,6 +4,7 @@ import type { ComponentType } from "react";
 import {
   Activity, CalendarDays, ChefHat, CircleCheck, Minus, Package, PiggyBank,
   Plane, Receipt, ShoppingBasket, StickyNote, Ticket, TrendingUp, Wallet,
+  Boxes, UtensilsCrossed, Wrench, FolderLock, Users, FileBarChart,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ModuleId } from "@/store/useAppStore";
@@ -37,6 +38,12 @@ export const MODULES: readonly ModuleDef[] = [
   { id: "trips",    label: "Trips",    icon: Plane,          light: { bg: "#E0F7F3", fg: "#0F766E" }, dark: { bg: "#1E4A44", fg: "#A7E8DD" } },
   { id: "tickets",  label: "Tickets",  icon: Ticket,         light: { bg: "#F3E8FD", fg: "#7B2ACB" }, dark: { bg: "#46305E", fg: "#DCC2FA" } },
   { id: "packages", label: "Packages", icon: Package,        light: { bg: "#E8F1FC", fg: "#2B5EA7" }, dark: { bg: "#2A4060", fg: "#BDD4F5" } },
+  { id: "inventory", label: "Pantry", icon: Boxes, light: { bg: "#FEF3C7", fg: "#92400E" }, dark: { bg: "#453511", fg: "#FDE68A" } },
+  { id: "meals",    label: "Meal Plan", icon: UtensilsCrossed, light: { bg: "#FFE4E6", fg: "#9F1239" }, dark: { bg: "#4C1D2F", fg: "#FECDD3" } },
+  { id: "maintenance", label: "Home Upkeep", icon: Wrench, light: { bg: "#E0E7FF", fg: "#3730A3" }, dark: { bg: "#2E2A5C", fg: "#C7D2FE" } },
+  { id: "documents", label: "Documents", icon: FolderLock, light: { bg: "#ECFDF5", fg: "#065F46" }, dark: { bg: "#14342B", fg: "#A7F3D0" } },
+  { id: "sharing",  label: "Sharing", icon: Users, light: { bg: "#FFEDD5", fg: "#9A3412" }, dark: { bg: "#4A2C14", fg: "#FED7AA" } },
+  { id: "reports",  label: "Reports", icon: FileBarChart, light: { bg: "#F1F5F9", fg: "#334155" }, dark: { bg: "#2B3440", fg: "#E2E8F0" } },
   { id: "none",     label: "None",     icon: Minus,          light: { bg: "#ECEEF1", fg: "#526071" }, dark: { bg: "#39424E", fg: "#CBD3DE" } },
 ] as const;
 

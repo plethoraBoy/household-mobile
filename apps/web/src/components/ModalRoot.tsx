@@ -46,6 +46,9 @@ export function ModalRoot() {
 }
 
 function Label({ children }: { children: React.ReactNode }) { return <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">{children}</label>; }
+function friendlyErr(err: unknown): string { const a = err as { issues?: { message?: string; path?: (string|number)[] }[]; message?: string }; if (Array.isArray(a?.issues) && a.issues.length) { const i=a.issues[0]; const m=i.message||"Please check this field"; return i.path?.length?`${i.path[0]}: ${m}`:m; } return String(a?.message || err || "Something went wrong. Please try again."); }
+function FormErr({ msg }: { msg?: string }) { if(!msg) return null; return <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2">{msg}</p>; }
+function useFormState() { const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); async function run(fn: () => Promise<void>) { if (busy) return; setErr(""); setBusy(true); try { await fn(); } catch(e) { setErr(friendlyErr(e)); setBusy(false); } } return { err, setErr, busy, setBusy, run }; }
 
 function EventModal() {
   const { modal, closeModal } = useAppStore() as any;
@@ -54,16 +57,19 @@ function EventModal() {
   const [title, setTitle] = useState(""); const [date, setDate] = useState(modal.defaultDate || new Date().toISOString().slice(0,10));
   const [startTime, setStartTime] = useState("09:00"); const [endTime, setEndTime] = useState("10:00");
   const [location, setLocation] = useState(""); const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
+  const { err, busy, run } = useFormState();
   // Dexie LiveQuery resolves asynchronously; hydrate the edit form when its record arrives.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (existing) { setTitle(existing.title); const s=new Date(existing.start); const e=new Date(existing.end); setDate(s.toISOString().slice(0,10)); setStartTime(s.toTimeString().slice(0,5)); setEndTime(e.toTimeString().slice(0,5)); setLocation(existing.location||""); setAssigneeIds(existing.assigneeIds||[]); } }, [existing]);
   async function save(e: React.FormEvent) {
-    e.preventDefault(); if(!title.trim()) return;
+    e.preventDefault(); if(busy) return;
     const start = new Date(`${date}T${startTime}:00`).toISOString();
     const end = new Date(`${date}T${endTime}:00`).toISOString();
-    if (existing) await updateEvent(existing.id, { title: title.trim(), start, end, location, assigneeIds });
-    else await createEvent({ title: title.trim(), start, end, location, assigneeIds });
-    closeModal();
+    await run(async () => {
+      if (existing) await updateEvent(existing.id, { title: title.trim(), start, end, location, assigneeIds });
+      else await createEvent({ title: title.trim(), start, end, location, assigneeIds });
+      closeModal();
+    });
   }
   async function remove() { if (existing) { await deleteEvent(existing.id); closeModal(); } }
   return (
@@ -77,7 +83,8 @@ function EventModal() {
       </div>
       <div><Label>Location</Label><Input variant="secondary" className="input" value={location} onChange={e=>setLocation(e.target.value)} placeholder="Optional" /></div>
       <div><Label>Assign to</Label><div className="flex flex-wrap gap-2">{members.map(m => { const sel=assigneeIds.includes(m.id); return <button type="button" key={m.id} onClick={()=>setAssigneeIds(sel?assigneeIds.filter(x=>x!==m.id):[...assigneeIds,m.id])} className={cn("px-3 py-2 rounded-full text-sm border", sel?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")}>{m.name}</button>; })}</div></div>
-      <div className="flex items-center gap-2 pt-2"><button className="btn btn-primary" type="submit">{existing?"Save changes":"Create event"}</button>{existing && <button type="button" className="btn btn-ghost text-red-600" onClick={remove}>Delete</button>}<button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+      <FormErr msg={err} />
+      <div className="flex items-center gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":(existing?"Save changes":"Create event")}</button>{existing && <button type="button" className="btn btn-ghost text-red-600" onClick={remove}>Delete</button>}<button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
     </form>
   );
 }
@@ -86,37 +93,43 @@ function ChoreModal() {
   const { closeModal } = useAppStore();
   const members = useLiveQuery(() => db.members.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
   const [title, setTitle] = useState(""); const [dueDate, setDueDate] = useState(""); const [assigneeIds, setAssigneeIds] = useState<string[]>([]); const [priority, setPriority] = useState<"low"|"medium"|"high">("medium");
-  async function save(e: React.FormEvent){ e.preventDefault(); if(!title.trim()) return; await createChore({ title:title.trim(), dueDate:dueDate||null, assigneeIds, priority }); closeModal(); }
+  const { err, busy, run } = useFormState();
+  async function save(e: React.FormEvent){ e.preventDefault(); if(busy) return; await run(async()=>{ await createChore({ title:title.trim(), dueDate:dueDate||null, assigneeIds, priority }); closeModal(); }); }
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Add chore</h2>
     <div><Label>Title</Label><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="What needs doing?" autoFocus /></div>
     <div className="grid grid-cols-2 gap-3"><div><Label>Due date</Label><Input variant="secondary" className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} /></div><div><Label>Priority</Label><select className="input" value={priority} onChange={e=>setPriority(e.target.value as any)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div></div>
     <div><Label>Assign to</Label><div className="flex flex-wrap gap-2">{members.map(m => { const sel=assigneeIds.includes(m.id); return <button type="button" key={m.id} onClick={()=>setAssigneeIds(sel?assigneeIds.filter(x=>x!==m.id):[...assigneeIds,m.id])} className={cn("px-3 py-2 rounded-full text-sm border", sel?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")}>{m.name}</button>; })}</div></div>
-    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Add chore</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+    <FormErr msg={err} />
+    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":"Add chore"}</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
 }
 
 function ShoppingModal() {
   const { closeModal } = useAppStore();
   const [name, setName] = useState(""); const [category, setCategory] = useState("Groceries"); const [quantity, setQuantity] = useState("");
-  async function save(e: React.FormEvent){ e.preventDefault(); if(!name.trim()) return; await createShoppingItem({ name:name.trim(), category, quantity:quantity||undefined }); closeModal(); }
+  const { err, busy, run } = useFormState();
+  async function save(e: React.FormEvent){ e.preventDefault(); if(busy) return; await run(async()=>{ await createShoppingItem({ name:name.trim(), category, quantity:quantity||undefined }); closeModal(); }); }
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Add shopping item</h2>
     <div><Label>Item</Label><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Milk" autoFocus /></div>
     <div className="grid grid-cols-2 gap-3"><div><Label>Quantity</Label><Input variant="secondary" className="input" value={quantity} onChange={e=>setQuantity(e.target.value)} placeholder="2" /></div><div><Label>Category</Label><select className="input" value={category} onChange={e=>setCategory(e.target.value)}>{["Groceries","Produce","Dairy","Bakery","Household","Personal care","Other"].map(c=><option key={c}>{c}</option>)}</select></div></div>
-    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Add item</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+    <FormErr msg={err} />
+    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":"Add item"}</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
 }
 
 function NoteModal() {
   const { closeModal } = useAppStore();
   const [title, setTitle] = useState(""); const [body, setBody] = useState("");
-  async function save(e: React.FormEvent){ e.preventDefault(); if(!title.trim()) return; await createNote({ title:title.trim(), body, pinned:false }); closeModal(); }
+  const { err, busy, run } = useFormState();
+  async function save(e: React.FormEvent){ e.preventDefault(); if(busy) return; await run(async()=>{ await createNote({ title:title.trim(), body, pinned:false }); closeModal(); }); }
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">New note</h2>
     <div><Label>Title</Label><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Note title" autoFocus /></div>
     <div><Label>Body</Label><TextArea variant="secondary" className="input min-h-[160px]" value={body} onChange={e=>setBody(e.target.value)} placeholder="Write something..." /></div>
-    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Save note</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+    <FormErr msg={err} />
+    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":"Save note"}</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
 }
 
@@ -124,14 +137,16 @@ function TransactionModal() {
   const { closeModal } = useAppStore();
   const household = useLiveQuery(() => db.households.get(DEFAULT_HOUSEHOLD_ID), []);
   const [type, setType] = useState<"expense"|"income">("expense"); const [amount, setAmount] = useState(""); const [category, setCategory] = useState("Groceries"); const [description, setDescription] = useState(""); const [date, setDate] = useState(new Date().toISOString().slice(0,10));
-  async function save(e: React.FormEvent){ e.preventDefault(); const minor = Math.round(parseFloat(amount||"0")*100); if(!minor||!description.trim()) return; await createTransaction({ type, amountMinor:minor, currency: household?.currency||"INR", category, description:description.trim(), date }); closeModal(); }
+  const { err, busy, run } = useFormState();
+  async function save(e: React.FormEvent){ e.preventDefault(); if(busy) return; const minor = Math.round(parseFloat(amount||"0")*100); await run(async()=>{ await createTransaction({ type, amountMinor:minor, currency: household?.currency||"INR", category, description:description.trim(), date }); closeModal(); }); }
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Log transaction</h2>
     <div className="flex gap-2">{(["expense","income"] as const).map(t => <button type="button" key={t} onClick={()=>setType(t)} className={cn("px-4 py-2 rounded-full text-sm font-semibold border", type===t?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")}>{t}</button>)}</div>
     <div className="grid grid-cols-2 gap-3"><div><Label>Amount</Label><Input variant="secondary" className="input" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} /></div><div><Label>Date</Label><Input variant="secondary" className="input" type="date" value={date} onChange={e=>setDate(e.target.value)} /></div></div>
     <div><Label>Category</Label><select className="input" value={category} onChange={e=>setCategory(e.target.value)}>{["Groceries","Dining","Transport","Bills","Household","Shopping","Health","Entertainment","Subscriptions","Salary","Other"].map(c=><option key={c}>{c}</option>)}</select></div>
     <div><Label>Description</Label><Input variant="secondary" className="input" value={description} onChange={e=>setDescription(e.target.value)} placeholder="What was this for?" /></div>
-    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Save</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+    <FormErr msg={err} />
+    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":"Save"}</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
 }
 
@@ -139,26 +154,30 @@ function BillModal() {
   const { closeModal } = useAppStore();
   const household = useLiveQuery(() => db.households.get(DEFAULT_HOUSEHOLD_ID), []);
   const [name, setName] = useState(""); const [amount, setAmount] = useState(""); const [dueDate, setDueDate] = useState(""); const [provider, setProvider] = useState("");
-  async function save(e: React.FormEvent){ e.preventDefault(); const minor=Math.round(parseFloat(amount||"0")*100); if(!name.trim()||!minor||!dueDate) return; await createBill({ name:name.trim(), amountMinor:minor, currency:household?.currency||"INR", dueDate, provider:provider||undefined }); closeModal(); }
+  const { err, busy, run } = useFormState();
+  async function save(e: React.FormEvent){ e.preventDefault(); if(busy) return; const minor=Math.round(parseFloat(amount||"0")*100); await run(async()=>{ await createBill({ name:name.trim(), amountMinor:minor, currency:household?.currency||"INR", dueDate, provider:provider||undefined }); closeModal(); }); }
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Add bill</h2>
     <div><Label>Name</Label><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Electricity" autoFocus /></div>
     <div className="grid grid-cols-2 gap-3"><div><Label>Amount</Label><Input variant="secondary" className="input" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} /></div><div><Label>Due date</Label><Input variant="secondary" className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} /></div></div>
     <div><Label>Provider</Label><Input variant="secondary" className="input" value={provider} onChange={e=>setProvider(e.target.value)} placeholder="Optional" /></div>
-    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Add bill</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+    <FormErr msg={err} />
+    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":"Add bill"}</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
 }
 
 function TripModal() {
   const { closeModal } = useAppStore();
   const [name, setName] = useState(""); const [destination, setDestination] = useState(""); const [startDate, setStartDate] = useState(""); const [endDate, setEndDate] = useState("");
-  async function save(e: React.FormEvent){ e.preventDefault(); if(!name.trim()||!destination.trim()||!startDate||!endDate) return; await createTrip({ name:name.trim(), destination:destination.trim(), startDate, endDate, travelerIds:[], notes:"", itinerary:[] }); closeModal(); }
+  const { err, busy, run } = useFormState();
+  async function save(e: React.FormEvent){ e.preventDefault(); if(busy) return; await run(async()=>{ await createTrip({ name:name.trim(), destination:destination.trim(), startDate, endDate, travelerIds:[], notes:"", itinerary:[] }); closeModal(); }); }
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Plan a trip</h2>
     <div><Label>Name</Label><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="Trip name" autoFocus /></div>
     <div><Label>Destination</Label><Input variant="secondary" className="input" value={destination} onChange={e=>setDestination(e.target.value)} placeholder="Where to?" /></div>
     <div className="grid grid-cols-2 gap-3"><div><Label>Start</Label><Input variant="secondary" className="input" type="date" value={startDate} onChange={e=>setStartDate(e.target.value)} /></div><div><Label>End</Label><Input variant="secondary" className="input" type="date" value={endDate} onChange={e=>setEndDate(e.target.value)} /></div></div>
-    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Create trip</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+    <FormErr msg={err} />
+    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":"Create trip"}</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
 }
 
@@ -184,14 +203,16 @@ function RecipeModal() {
   const [title, setTitle] = useState(""); const [ingredients, setIngredients] = useState(""); const [instructions, setInstructions] = useState("");
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (existing) { setTitle(existing.title); setIngredients((existing.ingredients||[]).map(i => typeof i === "string" ? i : [i.quantity, i.unit, i.name].filter(Boolean).join(" ")).join("\n")); setInstructions((existing.steps||[]).join("\n")); } }, [existing]);
-  async function save(e: React.FormEvent) { e.preventDefault(); if (!title.trim()) return; const data = { title: title.trim(), ingredients: ingredients.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(name=>({ name })), steps: instructions.split(/\r?\n/).map(s=>s.trim()).filter(Boolean) }; if (existing) await updateRecipe(existing.id, data); else await createRecipe(data); closeModal(); }
+  const { err, busy, run } = useFormState();
+  async function save(e: React.FormEvent) { e.preventDefault(); if(busy) return; await run(async()=>{ const data = { title: title.trim(), ingredients: ingredients.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(name=>({ name })), steps: instructions.split(/\r?\n/).map(s=>s.trim()).filter(Boolean) }; if (existing) await updateRecipe(existing.id, data); else await createRecipe(data); closeModal(); }); }
   async function remove() { if (existing) { await deleteRecipe(existing.id); closeModal(); } }
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">{existing ? "Edit recipe" : "New recipe"}</h2>
     <div><Label>Title</Label><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Tomato pasta" autoFocus /></div>
     <div><Label>Ingredients (one per line)</Label><TextArea variant="secondary" className="input min-h-[120px]" value={ingredients} onChange={e=>setIngredients(e.target.value)} placeholder="Pasta\nTomatoes\nGarlic" /></div>
     <div><Label>Instructions</Label><TextArea variant="secondary" className="input min-h-[160px]" value={instructions} onChange={e=>setInstructions(e.target.value)} placeholder="Steps…" /></div>
-    <div className="flex items-center gap-2 pt-2"><button className="btn btn-primary" type="submit">{existing ? "Save changes" : "Save recipe"}</button>{existing && <button type="button" className="btn btn-ghost text-red-600" onClick={remove}>Delete</button>}<button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+    <FormErr msg={err} />
+    <div className="flex items-center gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":(existing ? "Save changes" : "Save recipe")}</button>{existing && <button type="button" className="btn btn-ghost text-red-600" onClick={remove}>Delete</button>}<button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
 }
 

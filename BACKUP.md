@@ -22,6 +22,8 @@ Payload (encrypted) contains household tables and meta.
 - Encryption: AES-256-GCM (12-byte random IV)
 - Authentication: GCM tag (decrypt fails on wrong passphrase or tampering)
 
+Backups include the v2 tables (`inventory`, `mealPlan`, `maintenance`, `documents`, `sharedExpenses`, `settlements`). Restoring a v1 backup into the current app is supported: missing v2 tables are treated as empty, and no existing data is lost outside the explicit restore transaction.
+
 ### Restore behavior
 
 - Restore is explicit user action.

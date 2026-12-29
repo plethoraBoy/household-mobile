@@ -43,7 +43,7 @@ test("onboarding step 5 offers every free module and persists the pick", async (
   await page.getByText("What do you open most?").waitFor();
   await expect(page.getByText("It sits with your tabs. Hold it there to change it.")).toBeVisible();
 
-  const modules = ["Money", "Bills", "Budgets", "Plan", "Activity", "Calendar", "Chores", "Shopping", "Notes", "Recipes", "Trips", "Tickets", "Packages", "None"];
+  const modules = ["Money", "Bills", "Budgets", "Plan", "Activity", "Calendar", "Chores", "Shopping", "Notes", "Recipes", "Trips", "Tickets", "Packages", "Pantry", "Meal Plan", "Home Upkeep", "Documents", "Sharing", "Reports", "None"];
   for (const label of modules) {
     const btn = page.getByRole("button", { name: label, exact: true });
     await expect(btn).toBeVisible();

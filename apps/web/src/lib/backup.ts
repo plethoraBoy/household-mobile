@@ -51,6 +51,12 @@ export async function exportBackup(passphrase: string) {
     trips: await db.trips.toArray(),
     tickets: await db.tickets.toArray(),
     packages: await db.packages.toArray(),
+    inventory: await db.inventory.toArray(),
+    mealPlan: await db.mealPlan.toArray(),
+    maintenance: await db.maintenance.toArray(),
+    documents: await db.documents.toArray(),
+    sharedExpenses: await db.sharedExpenses.toArray(),
+    settlements: await db.settlements.toArray(),
     activity: await db.activity.toArray(),
     meta: await db.meta.toArray(),
   };
@@ -98,8 +104,8 @@ export async function importBackup(file: File, passphrase: string) {
   }
   const payload = JSON.parse(new TextDecoder().decode(plaintext));
   // Restore (replace local data). This is explicit user action.
-  await db.transaction("rw", [db.households, db.members, db.events, db.chores, db.shopping, db.notes, db.recipes, db.transactions, db.bills, db.budgets, db.savings, db.trips, db.tickets, db.packages, db.activity, db.meta, db.syncQueue], async () => {
-    await Promise.all([db.households.clear(), db.members.clear(), db.events.clear(), db.chores.clear(), db.shopping.clear(), db.notes.clear(), db.recipes.clear(), db.transactions.clear(), db.bills.clear(), db.budgets.clear(), db.savings.clear(), db.trips.clear(), db.tickets.clear(), db.packages.clear(), db.activity.clear(), db.meta.clear(), db.syncQueue.clear()]);
+  await db.transaction("rw", [db.households, db.members, db.events, db.chores, db.shopping, db.notes, db.recipes, db.transactions, db.bills, db.budgets, db.savings, db.trips, db.tickets, db.packages, db.inventory, db.mealPlan, db.maintenance, db.documents, db.sharedExpenses, db.settlements, db.activity, db.meta, db.syncQueue], async () => {
+    await Promise.all([db.households.clear(), db.members.clear(), db.events.clear(), db.chores.clear(), db.shopping.clear(), db.notes.clear(), db.recipes.clear(), db.transactions.clear(), db.bills.clear(), db.budgets.clear(), db.savings.clear(), db.trips.clear(), db.tickets.clear(), db.packages.clear(), db.inventory.clear(), db.mealPlan.clear(), db.maintenance.clear(), db.documents.clear(), db.sharedExpenses.clear(), db.settlements.clear(), db.activity.clear(), db.meta.clear(), db.syncQueue.clear()]);
     if (payload.households) await db.households.bulkPut(payload.households);
     if (payload.members) await db.members.bulkPut(payload.members);
     if (payload.events) await db.events.bulkPut(payload.events);
@@ -114,6 +120,12 @@ export async function importBackup(file: File, passphrase: string) {
     if (payload.trips) await db.trips.bulkPut(payload.trips);
     if (payload.tickets) await db.tickets.bulkPut(payload.tickets);
     if (payload.packages) await db.packages.bulkPut(payload.packages);
+    if (payload.inventory) await db.inventory.bulkPut(payload.inventory);
+    if (payload.mealPlan) await db.mealPlan.bulkPut(payload.mealPlan);
+    if (payload.maintenance) await db.maintenance.bulkPut(payload.maintenance);
+    if (payload.documents) await db.documents.bulkPut(payload.documents);
+    if (payload.sharedExpenses) await db.sharedExpenses.bulkPut(payload.sharedExpenses);
+    if (payload.settlements) await db.settlements.bulkPut(payload.settlements);
     if (payload.activity) await db.activity.bulkPut(payload.activity);
     if (payload.meta) await db.meta.bulkPut(payload.meta);
   });

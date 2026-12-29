@@ -46,6 +46,10 @@ Production requirements (documented/target):
 - manual conflict resolution UI for calendar time collisions, note edits, financial record conflicts
 - never silently discard unsynced data
 
+## Local-only honesty
+
+When no API URL is configured the app is fully local: `simulateSync` reports `mode: "local-only"` and leaves operations queued as `pending` instead of pretending they were pushed. The shell label reads “Local only · N queued” or “Local only · all saved on device”. It never claims remote sync success for local persistence.
+
 ## Offline behavior
 
 - No network required for normal use.

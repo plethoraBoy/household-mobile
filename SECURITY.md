@@ -9,6 +9,11 @@
 
 ## Implemented in this build
 
+- Strict Zod validation on every service-layer mutation; household-scoped queries throughout.
+- Document Vault accepts only PDF/PNG/JPEG/WebP/text/CSV/JSON up to 5 MB — executables and oversized files are rejected; file contents are redacted from sync payloads and never logged.
+- Encrypted backups (AES-256-GCM + PBKDF2) include the v2 tables and tally-clear document file data on delete; destructive actions require confirmation.
+- Privacy mode masks amounts across the dashboard and modules.
+
 - **No secrets in repo**: `.env.example` only.
 - **Local-first data**: stored in IndexedDB on device; no cloud required.
 - **Encrypted backups**: client-side AES-256-GCM encryption with PBKDF2-SHA256 key derivation (210k iterations), random salt/IV, versioned envelope. Wrong passphrase/corruption fails authentication.

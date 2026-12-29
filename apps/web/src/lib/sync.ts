@@ -43,8 +43,9 @@ export async function simulateSync(householdId: string) {
   // Real API sync would POST pending ops to /api/sync and apply server ack.
   const api = process.env.NEXT_PUBLIC_API_URL;
   if (!api) {
-    await markAllSynced(householdId);
-    return { ok: true, mode: "local-only" as const };
+    // No remote configured: work stays safely queued as "pending" (local-only).
+    // Never claim a remote sync happened when nothing left this device.
+    return { ok: false, mode: "local-only" as const, pushed: 0, pending: await db.syncQueue.where("householdId").equals(householdId).filter(o => o.status === "pending").count() };
   }
   try {
     const pending = await db.syncQueue.where("householdId").equals(householdId).filter(o => o.status === "pending" || o.status === "failed").toArray();

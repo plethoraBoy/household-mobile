@@ -15,6 +15,7 @@ import {
 import { Plus, Trash2, CheckCircle2, Circle, Search, ChevronRight, TrendingUp, PiggyBank, Plane, Ticket as TicketIcon, Package as PackageIcon, StickyNote, ChefHat, Wallet, Receipt, CalendarDays, ShoppingCart, CheckSquare, Activity, ArrowLeft, Pencil } from "lucide-react";
 import { Input, TextArea } from "@heroui/react";
 import { MODULE_MAP } from "@/lib/modules";
+import { InventoryModule, MealsModule, MaintenanceModule, DocumentsModule, SharingModule, ReportsModule } from "./NewModules";
 
 export function ModuleView({ module }: { module: ModuleId }) {
   const { setActiveView } = useAppStore();
@@ -43,6 +44,12 @@ export function ModuleView({ module }: { module: ModuleId }) {
       {module === "trips" && <TripsModule />}
       {module === "tickets" && <TicketsModule />}
       {module === "packages" && <PackagesModule />}
+      {module === "inventory" && <InventoryModule />}
+      {module === "meals" && <MealsModule />}
+      {module === "maintenance" && <MaintenanceModule />}
+      {module === "documents" && <DocumentsModule />}
+      {module === "sharing" && <SharingModule />}
+      {module === "reports" && <ReportsModule />}
       {module === "activity" && <ActivityModule />}
       {module === "calendar" && <div className="card p-6 text-sm text-[var(--muted)]">Calendar is available from the top navigation. <button className="underline" onClick={() => setActiveView("calendar")}>Go to calendar</button></div>}
       {module === "none" && <div className="card p-8 text-center"><p className="text-[var(--muted)]">No custom tab selected.</p><p className="text-sm text-[var(--muted)] mt-2">Right-click or long-press the custom tab in the navigation to pick one.</p></div>}

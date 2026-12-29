@@ -108,7 +108,7 @@ export function AppShell() {
 
   const customDef = MODULE_MAP[prefs.customNav as ModuleId];
   const customLabel = prefs.customNav === "none" ? "More" : customDef?.label || "Custom";
-  const syncLabel = !online ? "Offline" : syncState.pending > 0 ? `Sync pending (${syncState.pending})` : "Synced";
+  const syncLabel = !online ? "Offline — saved locally" : syncState.pending > 0 ? `Local only · ${syncState.pending} queued` : "Local only · all saved on device";
   const SyncIcon = !online ? CloudOff : Cloud;
 
   async function handleSyncNow() {

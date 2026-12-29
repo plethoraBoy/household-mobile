@@ -7,7 +7,10 @@ import {
   type Event, type Chore, type ShoppingItem, type Note, type Recipe, type Transaction, type Bill,
   type Budget, type SavingsPlan, type Trip, type Ticket, type Package, type ActivityLog,
   type UserPreferences, type Member, type Household,
-  createEventSchema, createChoreSchema, createShoppingItemSchema, createTransactionSchema, createBillSchema, createNoteSchema
+  createEventSchemaStrict, createChoreSchemaStrict, createShoppingItemSchemaStrict, createTransactionSchemaStrict, createBillSchemaStrict, createNoteSchema,
+  createInventorySchemaStrict, createMealPlanSchemaStrict, createMaintenanceSchemaStrict,
+  monthlyTotals, spendByCategory, memberBalances, nextOccurrence, isLowStock,
+  type InventoryItem, type MealPlanEntry, type MaintenanceItem, type HouseholdDocument, type SharedExpense, type Settlement
 } from "@household/shared";
 
 export { seedDemoDataInternal as seedDemoData };
@@ -61,7 +64,7 @@ export async function listEvents(householdId = DEFAULT_HOUSEHOLD_ID) {
   return (await db.events.where("householdId").equals(householdId).toArray()).filter(e => !e.deletedAt);
 }
 export async function createEvent(input: unknown, actor?: { id?: string; name?: string }) {
-  const v = createEventSchema.parse(input);
+  const v = createEventSchemaStrict.parse(input);
   const event: Event = { ...base(DEFAULT_HOUSEHOLD_ID, actor?.id), title: v.title, description: v.description, start: v.start, end: v.end, allDay: v.allDay, location: v.location, assigneeIds: v.assigneeIds || [], recurrence: v.recurrence ?? null, reminderMinutes: v.reminderMinutes ?? null, color: pickEventColor() };
   await db.events.put(event);
   await enqueueSync({ householdId: event.householdId, entityType: "event", entityId: event.id, operation: "create", payload: event, baseVersion: 0, operationVersion: 1 });
@@ -96,7 +99,7 @@ export async function listChores(householdId = DEFAULT_HOUSEHOLD_ID) {
   return (await db.chores.where("householdId").equals(householdId).toArray()).filter(c => !c.deletedAt);
 }
 export async function createChore(input: unknown, actorName = "You") {
-  const v = createChoreSchema.parse(input);
+  const v = createChoreSchemaStrict.parse(input);
   const chore: Chore = { ...base(DEFAULT_HOUSEHOLD_ID), title: v.title, description: v.description, assigneeIds: v.assigneeIds || [], dueDate: v.dueDate ?? null, dueTime: v.dueTime ?? null, recurrence: v.recurrence ?? null, priority: v.priority, status: "todo" };
   await db.chores.put(chore);
   await enqueueSync({ householdId: chore.householdId, entityType: "chore", entityId: chore.id, operation: "create", payload: chore, baseVersion: 0, operationVersion: 1 });
@@ -112,11 +115,24 @@ export async function updateChore(id: string, patch: Partial<Chore>, actorName =
   await log(next.householdId, { actorName, action: "updated", entityType: "chore", entityId: id, entityLabel: next.title, summary: `Updated chore "${next.title}"` });
   return next;
 }
+export async function spawnNextChoreOccurrence(chore: Chore) {
+  if (!chore.recurrence || !chore.dueDate) return null;
+  const nextDate = nextOccurrence(chore.dueDate, chore.recurrence);
+  if (!nextDate) return null;
+  const dupes = (await listChores(DEFAULT_HOUSEHOLD_ID)).filter(c => c.title === chore.title && c.dueDate === nextDate && c.status !== "done");
+  if (dupes.length) return dupes[0];
+  const row: Chore = { ...base(DEFAULT_HOUSEHOLD_ID), title: chore.title, description: chore.description, assigneeIds: chore.assigneeIds, dueDate: nextDate, dueTime: chore.dueTime ?? null, recurrence: chore.recurrence, priority: chore.priority, status: "todo" };
+  await db.chores.put(row);
+  await enqueueSync({ householdId: row.householdId, entityType: "chore", entityId: row.id, operation: "create", payload: row, baseVersion: 0, operationVersion: 1 });
+  return row;
+}
 export async function toggleChore(id: string, actorName = "You", actorId?: string) {
   const existing = await db.chores.get(id);
   if (!existing) throw new Error("Chore not found");
   const done = existing.status !== "done";
-  return updateChore(id, { status: done ? "done" : "todo", completedAt: done ? nowIso() : null, completedBy: done ? actorId ?? null : null }, actorName);
+  const updated = await updateChore(id, { status: done ? "done" : "todo", completedAt: done ? nowIso() : null, completedBy: done ? actorId ?? null : null }, actorName);
+  if (done) await spawnNextChoreOccurrence(existing);
+  return updated;
 }
 export async function deleteChore(id: string, actorName = "You") {
   const existing = await db.chores.get(id); if (!existing) return;
@@ -130,7 +146,7 @@ export async function listShopping(householdId = DEFAULT_HOUSEHOLD_ID) {
   return (await db.shopping.where("householdId").equals(householdId).toArray()).filter(i => !i.deletedAt);
 }
 export async function createShoppingItem(input: unknown, actorName = "You") {
-  const v = createShoppingItemSchema.parse(input);
+  const v = createShoppingItemSchemaStrict.parse(input);
   const item: ShoppingItem = { ...base(DEFAULT_HOUSEHOLD_ID), name: v.name, quantity: v.quantity, unit: v.unit, category: v.category || "General", store: v.store, assigneeId: v.assigneeId ?? null, addedBy: actorName, bought: false, boughtAt: null };
   await db.shopping.put(item);
   await enqueueSync({ householdId: item.householdId, entityType: "shopping_item", entityId: item.id, operation: "create", payload: item, baseVersion: 0, operationVersion: 1 });
@@ -220,7 +236,7 @@ export async function listTransactions(householdId = DEFAULT_HOUSEHOLD_ID) {
   return (await db.transactions.where("householdId").equals(householdId).toArray()).filter(t => !t.deletedAt).sort((a,b)=> b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
 }
 export async function createTransaction(input: unknown, actorName = "You") {
-  const v = createTransactionSchema.parse(input);
+  const v = createTransactionSchemaStrict.parse(input);
   const tx: Transaction = { ...base(DEFAULT_HOUSEHOLD_ID), type: v.type, amountMinor: v.amountMinor, currency: v.currency || "INR", category: v.category, description: v.description, date: v.date, memberId: v.memberId ?? null, paymentMethod: v.paymentMethod, recurring: null, billId: v.billId ?? null, receiptUrl: null };
   await db.transactions.put(tx);
   await enqueueSync({ householdId: tx.householdId, entityType: "transaction", entityId: tx.id, operation: "create", payload: tx, baseVersion: 0, operationVersion: 1 });
@@ -251,7 +267,7 @@ export async function listBills(householdId = DEFAULT_HOUSEHOLD_ID) {
   return (await db.bills.where("householdId").equals(householdId).toArray()).filter(b => !b.deletedAt);
 }
 export async function createBill(input: unknown, actorName = "You") {
-  const v = createBillSchema.parse(input);
+  const v = createBillSchemaStrict.parse(input);
   const status = computeBillStatus(v.dueDate, false);
   const bill: Bill = { ...base(DEFAULT_HOUSEHOLD_ID), name: v.name, provider: v.provider, amountMinor: v.amountMinor, currency: v.currency || "INR", dueDate: v.dueDate, recurrence: v.recurrence ?? null, status, assigneeId: v.assigneeId ?? null, notes: v.notes, lastPaidAt: null };
   await db.bills.put(bill);
@@ -284,14 +300,36 @@ export function computeBillStatus(dueDate: string, paid: boolean): Bill["status"
   if (diffDays <= 3) return "due";
   return "upcoming";
 }
+export async function scheduleNextBillOccurrence(bill: Bill, actorName = "You") {
+  if (!bill.recurrence) return null;
+  const nextDate = nextOccurrence(bill.dueDate, bill.recurrence);
+  if (!nextDate) return null;
+  const row: Bill = { ...base(DEFAULT_HOUSEHOLD_ID), name: bill.name, provider: bill.provider, amountMinor: bill.amountMinor, currency: bill.currency, dueDate: nextDate, recurrence: bill.recurrence, status: computeBillStatus(nextDate, false), assigneeId: bill.assigneeId ?? null, notes: bill.notes, lastPaidAt: null };
+  await db.bills.put(row);
+  await enqueueSync({ householdId: row.householdId, entityType: "bill", entityId: row.id, operation: "create", payload: row, baseVersion: 0, operationVersion: 1 });
+  return row;
+}
 export async function markBillPaid(id: string, actorName = "You") {
   const existing = await db.bills.get(id); if (!existing) throw new Error("Bill not found");
-  const next: Bill = { ...existing, status: "paid", lastPaidAt: nowIso(), updatedAt: nowIso(), version: existing.version + 1 };
-  await db.bills.put(next);
+  if (existing.status === "paid") return existing; // idempotent: never double-charge
+  const now = nowIso();
+  const next: Bill = { ...existing, status: "paid", lastPaidAt: now, updatedAt: now, version: existing.version + 1 };
+  const tx: Transaction = {
+    ...base(existing.householdId, undefined), type: "expense", amountMinor: existing.amountMinor,
+    currency: existing.currency, category: "Bills", description: `${existing.name} payment`,
+    date: new Date().toISOString().slice(0, 10), memberId: null, paymentMethod: undefined,
+    recurring: null, billId: existing.id, receiptUrl: null,
+  };
+  // Atomic: bill + exactly one payment transaction, or neither.
+  await db.transaction("rw", [db.bills, db.transactions], async () => {
+    await db.bills.put(next);
+    await db.transactions.put(tx);
+  });
   await enqueueSync({ householdId: next.householdId, entityType: "bill", entityId: id, operation: "update", payload: next, baseVersion: existing.version, operationVersion: next.version });
-  // also create a transaction
-  await createTransaction({ type: "expense", amountMinor: next.amountMinor, currency: next.currency, category: "Bills", description: `${next.name} payment`, date: new Date().toISOString().slice(0,10), billId: next.id }, actorName);
+  await enqueueSync({ householdId: tx.householdId, entityType: "transaction", entityId: tx.id, operation: "create", payload: tx, baseVersion: 0, operationVersion: 1 });
   await log(next.householdId, { actorName, action: "updated", entityType: "bill", entityId: id, entityLabel: next.name, summary: `Marked bill "${next.name}" as paid` });
+  await recalcBudgetSpent(next.householdId);
+  await scheduleNextBillOccurrence(next, actorName);
   return next;
 }
 export async function deleteBill(id: string, actorName="You") {
@@ -421,6 +459,230 @@ export async function deletePackage(id: string) {
   await db.packages.put(next);
   await enqueueSync({ householdId: existing.householdId, entityType: "package", entityId: id, operation: "delete", payload: { id }, baseVersion: existing.version, operationVersion: next.version });
   await log(existing.householdId, { actorName: "You", action: "deleted", entityType: "package", entityId: id, entityLabel: existing.name, summary: `Deleted package "${existing.name}"` });
+}
+
+
+/* ---------- Inventory / Pantry ---------- */
+export async function listInventory(householdId = DEFAULT_HOUSEHOLD_ID) {
+  return (await db.inventory.where("householdId").equals(householdId).toArray()).filter(i => !i.deletedAt).sort((a,b)=>a.name.localeCompare(b.name));
+}
+export async function createInventoryItem(input: unknown, actorName = "You") {
+  const v = createInventorySchemaStrict.parse(input);
+  const item: InventoryItem = { ...base(DEFAULT_HOUSEHOLD_ID), name: v.name, category: v.category, quantity: v.quantity, unit: v.unit, location: v.location ?? null, minStock: v.minStock, purchaseDate: v.purchaseDate ?? null, expiryDate: v.expiryDate ?? null, notes: v.notes ?? null, priceMinor: v.priceMinor ?? null };
+  await db.inventory.put(item);
+  await enqueueSync({ householdId: item.householdId, entityType: "inventory", entityId: item.id, operation: "create", payload: item, baseVersion: 0, operationVersion: 1 });
+  await log(item.householdId, { actorName, action: "created", entityType: "inventory", entityId: item.id, entityLabel: item.name, summary: `Added inventory item "${item.name}"` });
+  return item;
+}
+export async function updateInventoryItem(id: string, patch: Partial<InventoryItem>, actorName = "You") {
+  const existing = await db.inventory.get(id); if (!existing) throw new Error("Inventory item not found");
+  const merged = { ...existing, ...patch };
+  createInventorySchemaStrict.parse({ name: merged.name, category: merged.category, quantity: merged.quantity, unit: merged.unit, location: merged.location, minStock: merged.minStock, purchaseDate: merged.purchaseDate, expiryDate: merged.expiryDate, notes: merged.notes, priceMinor: merged.priceMinor });
+  const next: InventoryItem = { ...merged, updatedAt: nowIso(), version: existing.version + 1 };
+  await db.inventory.put(next);
+  await enqueueSync({ householdId: next.householdId, entityType: "inventory", entityId: id, operation: "update", payload: next, baseVersion: existing.version, operationVersion: next.version });
+  await log(next.householdId, { actorName, action: "updated", entityType: "inventory", entityId: id, entityLabel: next.name, summary: `Updated inventory "${next.name}"` });
+  return next;
+}
+export async function adjustInventory(id: string, delta: number, actorName = "You") {
+  const existing = await db.inventory.get(id); if (!existing) throw new Error("Inventory item not found");
+  return updateInventoryItem(id, { quantity: Math.max(0, existing.quantity + delta) }, actorName);
+}
+export async function deleteInventoryItem(id: string, actorName = "You") {
+  const existing = await db.inventory.get(id); if (!existing) return;
+  const next = { ...existing, deletedAt: nowIso(), updatedAt: nowIso(), version: existing.version + 1 };
+  await db.inventory.put(next);
+  await enqueueSync({ householdId: existing.householdId, entityType: "inventory", entityId: id, operation: "delete", payload: { id }, baseVersion: existing.version, operationVersion: next.version });
+  await log(existing.householdId, { actorName, action: "deleted", entityType: "inventory", entityId: id, entityLabel: existing.name, summary: `Removed inventory "${existing.name}"` });
+}
+export async function addLowStockToShopping(actorName = "You") {
+  const inv = await listInventory();
+  const low = inv.filter(i => isLowStock(i.quantity, i.minStock));
+  let added = 0;
+  for (const item of low) {
+    const needed = Math.max(1, Math.ceil(item.minStock - item.quantity + 1));
+    await createShoppingItem({ name: item.name, quantity: String(needed), unit: item.unit, category: item.category || "Groceries" }, actorName);
+    added++;
+  }
+  return added;
+}
+
+/* ---------- Meal Planner ---------- */
+export async function listMealPlan(householdId = DEFAULT_HOUSEHOLD_ID) {
+  return (await db.mealPlan.where("householdId").equals(householdId).toArray()).filter(m => !m.deletedAt).sort((a,b)=>a.date.localeCompare(b.date));
+}
+export async function createMealPlanEntry(input: unknown, actorName = "You") {
+  const v = createMealPlanSchemaStrict.parse(input);
+  const row: MealPlanEntry = { ...base(DEFAULT_HOUSEHOLD_ID), date: v.date, slot: v.slot, title: v.title, recipeId: v.recipeId ?? null, servings: v.servings ?? null, notes: v.notes ?? null };
+  await db.mealPlan.put(row);
+  await enqueueSync({ householdId: row.householdId, entityType: "meal_plan", entityId: row.id, operation: "create", payload: row, baseVersion: 0, operationVersion: 1 });
+  await log(row.householdId, { actorName, action: "created", entityType: "meal_plan", entityId: row.id, entityLabel: row.title, summary: `Planned ${row.slot} on ${row.date}: ${row.title}` });
+  return row;
+}
+export async function deleteMealPlanEntry(id: string, actorName = "You") {
+  const existing = await db.mealPlan.get(id); if (!existing) return;
+  const next = { ...existing, deletedAt: nowIso(), updatedAt: nowIso(), version: existing.version + 1 };
+  await db.mealPlan.put(next);
+  await enqueueSync({ householdId: existing.householdId, entityType: "meal_plan", entityId: id, operation: "delete", payload: { id }, baseVersion: existing.version, operationVersion: next.version });
+  await log(existing.householdId, { actorName, action: "deleted", entityType: "meal_plan", entityId: id, entityLabel: existing.title, summary: `Removed planned meal "${existing.title}"` });
+}
+export async function generateShoppingFromMealPlan(fromDate: string, toDate: string, actorName = "You") {
+  const entries = (await listMealPlan()).filter(m => m.date >= fromDate && m.date <= toDate);
+  const inventory = await listInventory();
+  const stockByName = new Map(inventory.map(i => [i.name.toLowerCase(), i.quantity]));
+  let added = 0; const neededItems: { name: string; quantity?: string; unit?: string }[] = [];
+  for (const e of entries) {
+    if (e.recipeId) {
+      const recipe = await db.recipes.get(e.recipeId);
+      if (recipe && !recipe.deletedAt) {
+        for (const ing of recipe.ingredients) {
+          const have = stockByName.get(String(ing.name).toLowerCase()) ?? 0;
+          if (have > 0) continue; // already in pantry — don't buy duplicates
+          neededItems.push({ name: ing.name, quantity: ing.quantity, unit: ing.unit });
+        }
+        continue;
+      }
+    }
+    if (e.title) neededItems.push({ name: e.title });
+  }
+  const seen = new Set<string>();
+  for (const item of neededItems) {
+    const key = item.name.toLowerCase();
+    if (seen.has(key)) continue; seen.add(key);
+    await createShoppingItem({ name: item.name, quantity: item.quantity, unit: item.unit, category: "Groceries" }, actorName);
+    added++;
+  }
+  if (added) await log(DEFAULT_HOUSEHOLD_ID, { actorName, action: "created", entityType: "meal_plan", summary: `Generated ${added} shopping items from meal plan` });
+  return added;
+}
+
+/* ---------- Home Maintenance ---------- */
+export async function listMaintenance(householdId = DEFAULT_HOUSEHOLD_ID) {
+  return (await db.maintenance.where("householdId").equals(householdId).toArray()).filter(m => !m.deletedAt).sort((a,b)=>a.name.localeCompare(b.name));
+}
+export async function createMaintenanceItem(input: unknown, actorName = "You") {
+  const v = createMaintenanceSchemaStrict.parse(input);
+  const row: MaintenanceItem = { ...base(DEFAULT_HOUSEHOLD_ID), name: v.name, category: v.category, brand: v.brand ?? null, model: v.model ?? null, purchaseDate: v.purchaseDate ?? null, warrantyExpiry: v.warrantyExpiry ?? null, serviceProvider: v.serviceProvider ?? null, instructions: v.instructions ?? null, nextServiceDate: v.nextServiceDate ?? null, serviceIntervalDays: v.serviceIntervalDays ?? null, serviceHistory: [], documentName: v.documentName ?? null };
+  await db.maintenance.put(row);
+  await enqueueSync({ householdId: row.householdId, entityType: "maintenance", entityId: row.id, operation: "create", payload: row, baseVersion: 0, operationVersion: 1 });
+  await log(row.householdId, { actorName, action: "created", entityType: "maintenance", entityId: row.id, entityLabel: row.name, summary: `Added maintenance item "${row.name}"` });
+  return row;
+}
+export async function updateMaintenanceItem(id: string, patch: Partial<MaintenanceItem>, actorName = "You") {
+  const existing = await db.maintenance.get(id); if (!existing) throw new Error("Maintenance item not found");
+  const next: MaintenanceItem = { ...existing, ...patch, updatedAt: nowIso(), version: existing.version + 1 };
+  await db.maintenance.put(next);
+  await enqueueSync({ householdId: next.householdId, entityType: "maintenance", entityId: id, operation: "update", payload: next, baseVersion: existing.version, operationVersion: next.version });
+  await log(next.householdId, { actorName, action: "updated", entityType: "maintenance", entityId: id, entityLabel: next.name, summary: `Updated "${next.name}"` });
+  return next;
+}
+export async function recordService(id: string, note: string, costMinor?: number | null, actorName = "You") {
+  const existing = await db.maintenance.get(id); if (!existing) throw new Error("Maintenance item not found");
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const nextService = existing.serviceIntervalDays ? nextOccurrence(todayStr, `${existing.serviceIntervalDays} days`) : existing.nextServiceDate;
+  return updateMaintenanceItem(id, { serviceHistory: [...existing.serviceHistory, { id: uid("svc"), date: todayStr, note, costMinor: costMinor ?? null }], nextServiceDate: nextService }, actorName);
+}
+export async function deleteMaintenanceItem(id: string, actorName = "You") {
+  const existing = await db.maintenance.get(id); if (!existing) return;
+  const next = { ...existing, deletedAt: nowIso(), updatedAt: nowIso(), version: existing.version + 1 };
+  await db.maintenance.put(next);
+  await enqueueSync({ householdId: existing.householdId, entityType: "maintenance", entityId: id, operation: "delete", payload: { id }, baseVersion: existing.version, operationVersion: next.version });
+  await log(existing.householdId, { actorName, action: "deleted", entityType: "maintenance", entityId: id, entityLabel: existing.name, summary: `Removed "${existing.name}"` });
+}
+
+/* ---------- Document Vault ---------- */
+const ALLOWED_DOC_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/webp", "text/plain", "text/csv", "application/json"];
+export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
+export async function listDocuments(householdId = DEFAULT_HOUSEHOLD_ID) {
+  return (await db.documents.where("householdId").equals(householdId).toArray()).filter(d => !d.deletedAt).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+}
+export async function addDocument(input: { name: string; category: string; mimeType: string; dataBase64: string; expiryDate?: string | null }, actorName = "You") {
+  if (!ALLOWED_DOC_TYPES.includes(input.mimeType)) throw new Error("Only PDF, image, text or CSV documents are allowed.");
+  const approxBytes = Math.floor((input.dataBase64.length * 3) / 4);
+  if (approxBytes > MAX_DOCUMENT_BYTES) throw new Error("Document is too large (max 5 MB).");
+  if (!input.name.trim()) throw new Error("Please enter a document name.");
+  const row: HouseholdDocument = { ...base(DEFAULT_HOUSEHOLD_ID), name: input.name.trim(), category: input.category || "General", mimeType: input.mimeType, sizeBytes: approxBytes, dataBase64: input.dataBase64, expiryDate: input.expiryDate ?? null, notes: null };
+  await db.documents.put(row);
+  await enqueueSync({ householdId: row.householdId, entityType: "document", entityId: row.id, operation: "create", payload: { ...row, dataBase64: "[local]" }, baseVersion: 0, operationVersion: 1 });
+  await log(row.householdId, { actorName, action: "created", entityType: "document", entityId: row.id, entityLabel: row.name, summary: `Stored document "${row.name}"` });
+  return row;
+}
+export async function deleteDocument(id: string, actorName = "You") {
+  const existing = await db.documents.get(id); if (!existing) return;
+  const next = { ...existing, deletedAt: nowIso(), dataBase64: "", updatedAt: nowIso(), version: existing.version + 1 };
+  await db.documents.put(next);
+  await enqueueSync({ householdId: existing.householdId, entityType: "document", entityId: id, operation: "delete", payload: { id }, baseVersion: existing.version, operationVersion: next.version });
+  await log(existing.householdId, { actorName, action: "deleted", entityType: "document", entityId: id, entityLabel: existing.name, summary: `Deleted document "${existing.name}"` });
+}
+
+/* ---------- Expense Sharing ---------- */
+export async function listSharedExpenses(householdId = DEFAULT_HOUSEHOLD_ID) {
+  return (await db.sharedExpenses.where("householdId").equals(householdId).toArray()).filter(e => !e.deletedAt).sort((a,b)=>b.date.localeCompare(a.date));
+}
+export async function createSharedExpense(input: { description: string; amountMinor: number; currency: string; date: string; paidById: string; splitIds: string[] }, actorName = "You") {
+  if (!input.description.trim() || !Number.isInteger(input.amountMinor) || input.amountMinor <= 0) throw new Error("Enter a description and an amount greater than zero.");
+  if (!input.splitIds.length) throw new Error("Choose at least one member to split with.");
+  const row: SharedExpense = { ...base(DEFAULT_HOUSEHOLD_ID), description: input.description.trim(), amountMinor: input.amountMinor, currency: input.currency || "INR", date: input.date, paidById: input.paidById, splitIds: input.splitIds, customSplits: null };
+  await db.sharedExpenses.put(row);
+  await enqueueSync({ householdId: row.householdId, entityType: "shared_expense", entityId: row.id, operation: "create", payload: row, baseVersion: 0, operationVersion: 1 });
+  await log(row.householdId, { actorName, action: "created", entityType: "shared_expense", entityId: row.id, entityLabel: row.description, summary: `Shared expense "${row.description}"` });
+  return row;
+}
+export async function listSettlements(householdId = DEFAULT_HOUSEHOLD_ID) {
+  return (await db.settlements.where("householdId").equals(householdId).toArray()).filter(s => !s.deletedAt).sort((a,b)=>b.date.localeCompare(a.date));
+}
+export async function createSettlement(input: { fromId: string; toId: string; amountMinor: number; currency: string; date: string; note?: string }, actorName = "You") {
+  if (!Number.isInteger(input.amountMinor) || input.amountMinor <= 0 || input.fromId === input.toId) throw new Error("Enter a valid settlement amount between two different members.");
+  const row: Settlement = { ...base(DEFAULT_HOUSEHOLD_ID), fromId: input.fromId, toId: input.toId, amountMinor: input.amountMinor, currency: input.currency || "INR", date: input.date, note: input.note ?? null };
+  await db.settlements.put(row);
+  await enqueueSync({ householdId: row.householdId, entityType: "settlement", entityId: row.id, operation: "create", payload: row, baseVersion: 0, operationVersion: 1 });
+  await log(row.householdId, { actorName, action: "created", entityType: "settlement", entityId: row.id, summary: `Settlement recorded` });
+  return row;
+}
+export function computeMemberBalances(expenses: SharedExpense[], settlements: Settlement[]) { return memberBalances(expenses, settlements); }
+
+/* ---------- Reports (CSV) ---------- */
+export function toCsv(rows: Record<string, unknown>[]): string {
+  if (!rows.length) return "";
+  const headers = Object.keys(rows[0]);
+  const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  return [headers.join(","), ...rows.map(r => headers.map(h => esc(r[h])).join(","))].join("\n");
+}
+export function downloadText(filename: string, text: string, mime = "text/csv") {
+  const blob = new Blob([text], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+export async function exportReportCsv(kind: string) {
+  const hid = DEFAULT_HOUSEHOLD_ID;
+  if (kind === "transactions") {
+    const txs = await listTransactions(hid);
+    downloadText("transactions.csv", toCsv(txs.map(t => ({ date: t.date, type: t.type, category: t.category, description: t.description, amountMinor: t.amountMinor, currency: t.currency }))));
+  } else if (kind === "chores") {
+    const chores = await listChores(hid);
+    downloadText("chores.csv", toCsv(chores.map(c => ({ title: c.title, status: c.status, priority: c.priority, dueDate: c.dueDate ?? "", assignees: c.assigneeIds.join(";") }))));
+  } else if (kind === "shopping") {
+    const items = await listShopping(hid);
+    downloadText("shopping.csv", toCsv(items.map(i => ({ name: i.name, category: i.category, quantity: i.quantity ?? "", bought: i.bought, priceMinor: i.priceMinor ?? "" }))));
+  } else if (kind === "budgets") {
+    const budgets = await listBudgets(hid);
+    downloadText("budgets.csv", toCsv(budgets.map(b => ({ category: b.category, month: b.month, limitMinor: b.limitMinor, spentMinor: b.spentMinor, currency: b.currency }))));
+  } else if (kind === "savings") {
+    const plans = await listSavings(hid);
+    downloadText("savings.csv", toCsv(plans.map(p => ({ name: p.name, targetMinor: p.targetMinor, currentMinor: p.currentMinor, deadline: p.deadline ?? "" }))));
+  } else if (kind === "inventory") {
+    const items = await listInventory(hid);
+    downloadText("inventory.csv", toCsv(items.map(i => ({ name: i.name, category: i.category, quantity: i.quantity, unit: i.unit, minStock: i.minStock, expiryDate: i.expiryDate ?? "" }))));
+  } else if (kind === "activity") {
+    const rows = await listActivity(hid, 1000);
+    downloadText("activity.csv", toCsv(rows.map(r => ({ at: r.createdAt, actor: r.actorName ?? "", action: r.action, entity: r.entityLabel ?? r.entityType, summary: r.summary }))));
+  } else if (kind === "monthly") {
+    const month = monthKey(new Date());
+    const txs = await listTransactions(hid);
+    const t = monthlyTotals(txs, month);
+    downloadText("monthly-report.csv", toCsv([{ month, incomeMinor: t.incomeMinor, expenseMinor: t.expenseMinor, netMinor: t.incomeMinor - t.expenseMinor }, ...spendByCategory(txs.filter(x => monthKey(x.date) === month)).map(c => ({ month: c.category, incomeMinor: "", expenseMinor: c.amountMinor, netMinor: "" }))]));
+  }
 }
 
 export async function listActivity(householdId = DEFAULT_HOUSEHOLD_ID, limit = 100) {

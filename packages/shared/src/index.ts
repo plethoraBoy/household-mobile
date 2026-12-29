@@ -4,7 +4,7 @@ export const RoleSchema = z.enum(["owner", "member", "guest"]);
 export type Role = z.infer<typeof RoleSchema>;
 
 export const EntityTypeSchema = z.enum([
-  "event","chore","shopping_item","note","recipe","transaction","bill","budget","savings_plan","trip","ticket","package","household","member","inventory"
+  "event","chore","shopping_item","note","recipe","transaction","bill","budget","savings_plan","trip","ticket","package","household","member","inventory","meal_plan","maintenance","document","shared_expense","settlement"
 ]);
 export type EntityType = z.infer<typeof EntityTypeSchema>;
 
@@ -182,6 +182,38 @@ export type Package = BaseEntity & {
   trackingHistory: { status: string; at: string; location?: string }[];
 };
 
+
+/* ---------- New entities (v2) ---------- */
+export type InventoryItem = BaseEntity & {
+  name: string; category: string; quantity: number; unit: string;
+  location?: string | null; minStock: number; purchaseDate?: string | null;
+  expiryDate?: string | null; notes?: string | null; priceMinor?: number | null;
+};
+export type MealSlot = "breakfast" | "lunch" | "snacks" | "dinner";
+export type MealPlanEntry = BaseEntity & {
+  date: string; slot: MealSlot; title: string; recipeId?: string | null;
+  servings?: number | null; notes?: string | null;
+};
+export type MaintenanceItem = BaseEntity & {
+  name: string; category: string; brand?: string | null; model?: string | null;
+  purchaseDate?: string | null; warrantyExpiry?: string | null;
+  serviceProvider?: string | null; instructions?: string | null;
+  nextServiceDate?: string | null; serviceIntervalDays?: number | null;
+  serviceHistory: { id: string; date: string; note: string; costMinor?: number | null }[];
+  documentName?: string | null;
+};
+export type HouseholdDocument = BaseEntity & {
+  name: string; category: string; mimeType: string; sizeBytes: number;
+  dataBase64: string; expiryDate?: string | null; notes?: string | null;
+};
+export type SharedExpense = BaseEntity & {
+  description: string; amountMinor: number; currency: string; date: string;
+  paidById: string; splitIds: string[]; customSplits?: { memberId: string; shareMinor: number }[] | null;
+};
+export type Settlement = BaseEntity & {
+  fromId: string; toId: string; amountMinor: number; currency: string; date: string; note?: string | null;
+};
+
 export type ActivityLog = {
   id: string;
   householdId: string;
@@ -214,13 +246,15 @@ export type SyncOp = {
 };
 
 export type UserPreferences = {
-  customNav: "money" | "bills" | "budgets" | "plan" | "activity" | "calendar" | "chores" | "shopping" | "notes" | "recipes" | "trips" | "tickets" | "packages" | "none";
+  customNav: "money" | "bills" | "budgets" | "plan" | "activity" | "calendar" | "chores" | "shopping" | "notes" | "recipes" | "trips" | "tickets" | "packages" | "inventory" | "meals" | "maintenance" | "documents" | "sharing" | "reports" | "none";
   theme: "light" | "dark" | "system";
   privacyMode: boolean;
   showBalances: boolean;
   notifications: boolean;
   quietHours?: { start: string; end: string } | null;
   locale: string;
+  dashboardWidgets?: string[];
+  dashboardOrder?: string[];
 };
 
 export const defaultPreferences: UserPreferences = {
@@ -300,6 +334,186 @@ export const createNoteSchema = z.object({
   category: z.string().optional(),
 });
 export type CreateNoteInput = z.infer<typeof createNoteSchema>;
+
+
+/* ---------- Strict validation (shared, used by every create/update path) ---------- */
+const trimmed = (max: number) => z.string().trim().min(1, "This field is required").max(max);
+const amountMinor = z.number({ message: "Enter a valid amount" }).finite("Amount must be a valid number")
+  .int("Amount must be a whole number of minor units").positive("Amount must be greater than zero")
+  .max(Number.MAX_SAFE_INTEGER, "Amount is too large");
+const optionalDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date (YYYY-MM-DD)").nullable().optional();
+const isoDateTime = z.string().min(1, "Please enter a date and time").refine(v => !Number.isNaN(Date.parse(v)), "Please enter a valid date and time");
+const currencyCode = z.string().trim().regex(/^[A-Z]{3}$/, "Enter a 3-letter currency code (e.g. INR)").default("INR");
+
+export const createEventSchemaStrict = z.object({
+  title: trimmed(120), start: isoDateTime, end: isoDateTime,
+  description: z.string().trim().max(1000).optional(), location: z.string().trim().max(200).optional(),
+  assigneeIds: z.array(z.string()).default([]), allDay: z.boolean().optional(),
+  recurrence: z.string().trim().max(60).nullable().optional(),
+  reminderMinutes: z.number().int().nonnegative().max(10080).nullable().optional(),
+}).refine(v => new Date(v.end).getTime() > new Date(v.start).getTime(), { message: "End time must be later than start time", path: ["end"] });
+
+export const createChoreSchemaStrict = z.object({
+  title: trimmed(160), description: z.string().trim().max(1000).optional(),
+  assigneeIds: z.array(z.string()).default([]), dueDate: optionalDate,
+  dueTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a valid time (HH:MM)").nullable().optional(),
+  recurrence: z.string().trim().max(60).nullable().optional(),
+  priority: z.enum(["low","medium","high"]).default("medium"),
+});
+
+export const createShoppingItemSchemaStrict = z.object({
+  name: trimmed(160), quantity: z.string().trim().max(40).optional(), unit: z.string().trim().max(24).optional(),
+  category: z.string().trim().min(1).max(60).default("General"), store: z.string().trim().max(120).optional(),
+  assigneeId: z.string().nullable().optional(),
+  priceMinor: z.number().int().nonnegative().nullable().optional(),
+});
+
+export const createTransactionSchemaStrict = z.object({
+  type: z.enum(["expense","income","transfer"]), amountMinor,
+  currency: currencyCode, category: z.string().trim().min(1, "Please choose a category").max(60),
+  description: trimmed(200), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Please enter a valid date"),
+  memberId: z.string().nullable().optional(), paymentMethod: z.string().trim().max(60).optional(),
+  billId: z.string().nullable().optional(), splitMemberIds: z.array(z.string()).optional(),
+}).refine(v => !Number.isNaN(Date.parse(v.date)), { message: "Please enter a valid date", path: ["date"] });
+
+export const createBillSchemaStrict = z.object({
+  name: trimmed(160), provider: z.string().trim().max(120).optional(), amountMinor,
+  currency: currencyCode, dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Please enter a valid due date"),
+  recurrence: z.string().trim().max(60).nullable().optional(), assigneeId: z.string().nullable().optional(),
+  notes: z.string().trim().max(1000).optional(),
+});
+
+export const createInventorySchemaStrict = z.object({
+  name: trimmed(160), category: z.string().trim().min(1).max(80).default("General"),
+  quantity: z.number().finite().nonnegative("Quantity cannot be negative").max(1_000_000).default(0),
+  unit: z.string().trim().min(1, "Please enter a unit").max(24).default("pcs"),
+  location: z.string().trim().max(120).nullable().optional(), minStock: z.number().finite().nonnegative().max(1_000_000).default(0),
+  purchaseDate: optionalDate, expiryDate: optionalDate,
+  notes: z.string().trim().max(1000).nullable().optional(),
+  priceMinor: z.number().int().nonnegative().nullable().optional(),
+}).refine(v => !v.purchaseDate || !v.expiryDate || v.expiryDate >= v.purchaseDate, { message: "Expiry date cannot precede the purchase date", path: ["expiryDate"] });
+
+export const createMealPlanSchemaStrict = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Please enter a valid date"),
+  slot: z.enum(["breakfast","lunch","snacks","dinner"]), title: trimmed(160),
+  recipeId: z.string().nullable().optional(), servings: z.number().int().positive().max(100).nullable().optional(),
+  notes: z.string().trim().max(500).nullable().optional(),
+});
+
+export const createMaintenanceSchemaStrict = z.object({
+  name: trimmed(160), category: z.string().trim().min(1).max(80).default("Appliance"),
+  brand: z.string().trim().max(80).nullable().optional(), model: z.string().trim().max(80).nullable().optional(),
+  purchaseDate: optionalDate, warrantyExpiry: optionalDate,
+  serviceProvider: z.string().trim().max(160).nullable().optional(),
+  instructions: z.string().trim().max(2000).nullable().optional(), nextServiceDate: optionalDate,
+  serviceIntervalDays: z.number().int().positive().max(3650).nullable().optional(),
+  documentName: z.string().trim().max(200).nullable().optional(),
+}).refine(v => !v.purchaseDate || !v.warrantyExpiry || v.warrantyExpiry >= v.purchaseDate, { message: "Warranty date cannot precede the purchase date", path: ["warrantyExpiry"] });
+
+export const createTripSchemaStrict = z.object({
+  name: trimmed(160), destination: trimmed(200),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Please enter a valid start date"),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Please enter a valid end date"),
+  travelerIds: z.array(z.string()).default([]), notes: z.string().trim().max(2000).optional(),
+}).refine(v => v.endDate >= v.startDate, { message: "End date cannot be before start date", path: ["endDate"] });
+
+export const createPackageSchemaStrict = z.object({
+  name: trimmed(200), carrier: z.string().trim().max(80).nullable().optional(),
+  trackingNumber: z.string().trim().max(120).nullable().optional(),
+  status: z.enum(["ordered","shipped","in_transit","out_for_delivery","delivered","delayed"]).default("ordered"),
+  eta: optionalDate, recipientId: z.string().nullable().optional(), notes: z.string().trim().max(1000).nullable().optional(),
+});
+
+export const createRecipeSchemaStrict = z.object({
+  title: trimmed(160), description: z.string().trim().max(2000).optional(),
+  servings: z.number().int().positive().max(1000).optional(), category: z.string().trim().max(80).optional(),
+  ingredients: z.array(z.object({ name: z.string().trim().min(1).max(200), quantity: z.string().trim().max(60).optional(), unit: z.string().trim().max(24).optional() })).min(1, "Add at least one ingredient"),
+  steps: z.array(z.string().trim().min(1).max(2000)).min(1, "Add at least one step"),
+});
+
+export const createBudgetSchemaStrict = z.object({
+  category: z.string().trim().min(1, "Please enter a category").max(60),
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use YYYY-MM"),
+  limitMinor: amountMinor, currency: currencyCode,
+});
+
+export const createSavingsSchemaStrict = z.object({
+  name: trimmed(160), targetMinor: amountMinor, currency: currencyCode,
+  deadline: optionalDate, color: z.string().trim().max(24).optional(),
+});
+
+export const addMemberSchemaStrict = z.object({
+  name: trimmed(120), email: z.string().trim().email("Please enter a valid email address").max(200).nullable().optional(),
+  role: z.enum(["owner","member","guest"]).default("member"), color: z.string().trim().max(24).optional(),
+});
+
+/* ---------- Finance & recurrence helpers (pure, integer-minor safe) ---------- */
+export function eligibleExpenses<T extends { type: string; deletedAt?: string | null; amountMinor: number; category: string }>(txs: T[]) {
+  return txs.filter(t => !t.deletedAt && t.type === "expense");
+}
+export function monthlyTotals(txs: { type: string; deletedAt?: string | null; amountMinor: number; date: string }[], month: string) {
+  const inMonth = txs.filter(t => !t.deletedAt && monthKey(t.date) === month);
+  return {
+    incomeMinor: inMonth.filter(t => t.type === "income").reduce((s, t) => s + t.amountMinor, 0),
+    expenseMinor: inMonth.filter(t => t.type === "expense").reduce((s, t) => s + t.amountMinor, 0),
+  };
+}
+export function spendByCategory(txs: { type: string; deletedAt?: string | null; amountMinor: number; category: string }[]) {
+  const map = new Map<string, number>();
+  for (const t of eligibleExpenses(txs)) map.set(t.category, (map.get(t.category) ?? 0) + t.amountMinor);
+  return [...map.entries()].map(([category, amountMinor]) => ({ category, amountMinor })).sort((a, b) => b.amountMinor - a.amountMinor);
+}
+export function nextOccurrence(dateStr: string, rule: string | null | undefined): string | null {
+  if (!rule) return null;
+  const d = new Date(dateStr + "T00:00:00");
+  if (Number.isNaN(d.getTime())) return null;
+  const r = rule.toLowerCase();
+  if (r.startsWith("daily")) d.setDate(d.getDate() + 1);
+  else if (r.startsWith("weekly")) d.setDate(d.getDate() + 7);
+  else if (r.startsWith("monthly")) { const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + 1); const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); d.setDate(Math.min(day, last)); }
+  else if (r.startsWith("yearly") || r.startsWith("annual")) d.setFullYear(d.getFullYear() + 1);
+  else {
+    const m = r.match(/(\d+)\s*(day|week|month|year)/);
+    if (!m) return null;
+    const n = Math.max(1, parseInt(m[1], 10) || 1);
+    if (m[2] === "day") d.setDate(d.getDate() + n);
+    else if (m[2] === "week") d.setDate(d.getDate() + 7 * n);
+    else if (m[2] === "month") d.setMonth(d.getMonth() + n);
+    else d.setFullYear(d.getFullYear() + n);
+  }
+  const y = d.getFullYear(), mo = String(d.getMonth() + 1).padStart(2, "0"), da = String(d.getDate()).padStart(2, "0");
+  return `${y}-${mo}-${da}`;
+}
+export function memberBalances(expenses: SharedExpense[], settlements: Settlement[]) {
+  const bal = new Map<string, number>();
+  const add = (id: string, v: number) => bal.set(id, (bal.get(id) ?? 0) + v);
+  for (const e of expenses) {
+    if (e.customSplits?.length) {
+      add(e.paidById, e.amountMinor);
+      for (const s of e.customSplits) add(s.memberId, -s.shareMinor);
+    } else {
+      const ids = e.splitIds.length ? e.splitIds : [e.paidById];
+      const share = Math.floor(e.amountMinor / ids.length);
+      const remainder = e.amountMinor - share * ids.length;
+      add(e.paidById, e.amountMinor);
+      ids.forEach((id, i) => add(id, -(share + (i === 0 ? remainder : 0))));
+    }
+  }
+  for (const s of settlements) { add(s.fromId, s.amountMinor); add(s.toId, -s.amountMinor); }
+  return [...bal.entries()].map(([memberId, netMinor]) => ({ memberId, netMinor }));
+}
+export function parseMoneyToMinor(input: string): number | null {
+  if (String(input).trim().startsWith("-")) return null;
+  const n = parseFloat(String(input).replace(/[^0-9.]/g, ""));
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return Math.round(n * 100);
+}
+export function isLowStock(qty: number, min: number) { return min > 0 && qty <= min; }
+export function isExpiringSoon(expiry: string | null | undefined, withinDays = 30) {
+  if (!expiry) return false;
+  const diff = (new Date(expiry + "T00:00:00").getTime() - new Date(new Date().toDateString()).getTime()) / 86400000;
+  return diff >= 0 && diff <= withinDays;
+}
 
 export function formatMoneyMinor(amountMinor: number, currency: string, locale = "en-IN") {
   const amount = amountMinor / 100;

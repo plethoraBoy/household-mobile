@@ -23,6 +23,10 @@ Tables:
 - `syncQueue` (id, householdId, status, createdAt, entityType, entityId)
 - `meta` (key)
 
+## Dexie schema v2 (additive)
+
+Version 2 adds household-scoped tables without touching v1 stores, so existing household data is preserved on upgrade: `inventory`, `mealPlan`, `maintenance`, `documents`, `sharedExpenses`, `settlements`. Backups written before v2 restore into a v2 database (missing tables are treated as empty).
+
 ## Entity conventions
 
 All main entities include:

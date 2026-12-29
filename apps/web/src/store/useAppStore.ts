@@ -4,7 +4,7 @@ import { defaultPreferences, type UserPreferences } from "@household/shared";
 
 export type ActiveView = "today" | "calendar" | "house" | "custom" | "board";
 export type CustomTab = UserPreferences["customNav"];
-export type ModuleId = "money" | "bills" | "budgets" | "plan" | "activity" | "calendar" | "chores" | "shopping" | "notes" | "recipes" | "trips" | "tickets" | "packages" | "none";
+export type ModuleId = "money" | "bills" | "budgets" | "plan" | "activity" | "calendar" | "chores" | "shopping" | "notes" | "recipes" | "trips" | "tickets" | "packages" | "inventory" | "meals" | "maintenance" | "documents" | "sharing" | "reports" | "none";
 
 type ModalState =
   | { type: "none" }

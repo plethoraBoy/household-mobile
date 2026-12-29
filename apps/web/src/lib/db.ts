@@ -1,7 +1,8 @@
 import Dexie, { type Table } from "dexie";
 import type {
   Household, Member, Event, Chore, ShoppingItem, Note, Recipe, Transaction, Bill, Budget,
-  SavingsPlan, Trip, Ticket, Package, ActivityLog, SyncOp, UserPreferences
+  SavingsPlan, Trip, Ticket, Package, ActivityLog, SyncOp, UserPreferences,
+  InventoryItem, MealPlanEntry, MaintenanceItem, HouseholdDocument, SharedExpense, Settlement
 } from "@household/shared";
 
 export class HouseholdDB extends Dexie {
@@ -21,6 +22,12 @@ export class HouseholdDB extends Dexie {
   packages!: Table<Package, string>;
   activity!: Table<ActivityLog, string>;
   syncQueue!: Table<SyncOp, string>;
+  inventory!: Table<InventoryItem, string>;
+  mealPlan!: Table<MealPlanEntry, string>;
+  maintenance!: Table<MaintenanceItem, string>;
+  documents!: Table<HouseholdDocument, string>;
+  sharedExpenses!: Table<SharedExpense, string>;
+  settlements!: Table<Settlement, string>;
   meta!: Table<{ key: string; value: unknown }, string>;
 
   constructor() {
@@ -43,6 +50,16 @@ export class HouseholdDB extends Dexie {
       activity: "id, householdId, createdAt, entityType, entityId",
       syncQueue: "id, householdId, status, createdAt, entityType, entityId",
       meta: "key",
+    });
+
+    // v2: additive tables only — existing household data is preserved untouched.
+    this.version(2).stores({
+      inventory: "id, householdId, category, expiryDate, updatedAt",
+      mealPlan: "id, householdId, date, slot, recipeId, updatedAt",
+      maintenance: "id, householdId, category, nextServiceDate, warrantyExpiry, updatedAt",
+      documents: "id, householdId, category, expiryDate, updatedAt",
+      sharedExpenses: "id, householdId, date, paidById, updatedAt",
+      settlements: "id, householdId, date, fromId, toId, updatedAt",
     });
   }
 }

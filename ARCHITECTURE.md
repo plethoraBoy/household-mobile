@@ -22,6 +22,10 @@ Household OS is a local-first monorepo application.
 5. **Sync (`lib/sync.ts`)**: enqueues ops, tracks pending/failed/synced, pushes to API when configured.
 6. **Backup (`lib/backup.ts`)**: client-side encrypted export/import.
 
+**Today dashboard:** `TodayView` subscribes to live Dexie queries (events, chores, transactions, bills, budgets, savings, trips, tickets, packages, inventory, maintenance, activity), applies the member filter, and renders KPI cards, charts (Recharts), shopping/pantry watch, coming-up cards and the activity feed. Widget visibility/order persist in user preferences (`dashboardWidgets` / `dashboardOrder`).
+
+**New modules:** `InventoryModule`, `MealsModule`, `MaintenanceModule`, `DocumentsModule`, `SharingModule` and `ReportsModule` live in `components/views/NewModules.tsx` and are opened through the normal module routing (`House → Home management` cards, the custom-tab selector, or the dashboard).
+
 ## Data flow
 
 UI -> service -> local DB (source of truth) -> sync queue -> (optional) API push/pull

@@ -30,6 +30,10 @@ Web static export output: `apps/web/out` (used by Tauri).
 
 ## Tests / checks
 
+- `pnpm test` — shared-package unit tests (schemas, integer-minor finance helpers, budgets, recurrence incl. month-end clamping, expense-sharing balances) plus web Vitest suites.
+- `pnpm test:e2e` — Playwright: onboarding, module registry, mobile floating nav (360/390px projects), assistant composer, 320px overflow, and the new-module journeys in `e2e/newmodules.spec.ts` (pantry → shopping, meal plan, maintenance, sharing, CSV download, dashboard KPIs/search).
+- `pnpm build` — production Next.js build.
+
 ```bash
 pnpm lint
 pnpm typecheck
