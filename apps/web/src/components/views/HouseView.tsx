@@ -6,6 +6,7 @@ import { useAppStore, type ModuleId } from "@/store/useAppStore";
 import { formatMoneyMinor, monthKey } from "@household/shared";
 import { cn } from "@/lib/utils";
 import { CalendarDays, CheckSquare, ShoppingCart, StickyNote, ChefHat, Wallet, Receipt, PiggyBank, TrendingUp, Activity, Plane, Ticket, Package, ChevronRight, LayoutGrid, Sparkles } from "lucide-react";
+import { Button } from "@heroui/react";
 
 export function HouseView() {
   const { openModule, prefs, openModal, setActiveView } = useAppStore();
@@ -210,7 +211,7 @@ export function HouseView() {
             <p className="text-sm text-[var(--muted)] mt-1">A local-first Kanban board for everything in the household. Works offline, always available.</p>
           </div>
         </div>
-        <button className="btn btn-primary" onClick={() => setActiveView("board")}>Open Board</button>
+        <Button variant="primary" onPress={() => setActiveView("board")}>Open Board</Button>
       </section>
     </div>
   );
