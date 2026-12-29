@@ -561,9 +561,19 @@ function TicketsModule() {
 function PackagesModule() {
   const pkgs = useLiveQuery(() => db.packages.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
   const [name, setName] = useState(""); const [carrier, setCarrier] = useState(""); const [trackingNumber, setTrackingNumber] = useState(""); const [eta, setEta] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
   const list = pkgs.filter(p=>!p.deletedAt).sort((a,b)=>(a.eta||"9999").localeCompare(b.eta||"9999"));
-  async function add(e: React.FormEvent){ e.preventDefault(); if(!name.trim()) return; await createPackage({ name:name.trim(), carrier:carrier||undefined, trackingNumber:trackingNumber||undefined, status:"ordered", eta:eta||null, trackingHistory:[{status:"Ordered", at:new Date().toISOString()}], notes:"" }); setName(""); setCarrier(""); setTrackingNumber(""); setEta(""); }
-  async function advance(p: any){
+  function resetForm() { setEditingId(null); setName(""); setCarrier(""); setTrackingNumber(""); setEta(""); }
+  function editPackage(p: typeof list[number]) { setEditingId(p.id); setName(p.name); setCarrier(p.carrier || ""); setTrackingNumber(p.trackingNumber || ""); setEta(p.eta || ""); }
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return;
+    const data = { name: name.trim(), carrier: carrier.trim() || undefined, trackingNumber: trackingNumber.trim() || undefined, eta: eta || null };
+    if (editingId) await updatePackage(editingId, data);
+    else await createPackage({ ...data, status: "ordered", trackingHistory: [{status:"Ordered", at:new Date().toISOString()}], notes: "" });
+    resetForm();
+  }
+  async function advance(p: typeof list[number]) {
     const order = ["ordered","shipped","in_transit","out_for_delivery","delivered"] as const;
     const idx = Math.max(0, order.indexOf(p.status));
     const next = order[Math.min(order.length-1, idx+1)];
@@ -572,35 +582,39 @@ function PackagesModule() {
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[0.9fr_1.1fr] gap-6">
       <div className="card p-5">
-        <h3 className="font-semibold mb-4">Track a package</h3>
+        <h3 className="font-semibold mb-4">{editingId ? "Edit package" : "Track a package"}</h3>
         <form onSubmit={add} className="space-y-3">
-          <Field label="Package name"><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. New kitchen handles" /></Field>
-          <div className="grid grid-cols-2 gap-3">
+          <Field label="Package name"><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. New kitchen handles" required /></Field>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Carrier"><Input variant="secondary" className="input" value={carrier} onChange={e=>setCarrier(e.target.value)} placeholder="BlueDart, DHL..." /></Field>
             <Field label="Tracking number"><Input variant="secondary" className="input" value={trackingNumber} onChange={e=>setTrackingNumber(e.target.value)} placeholder="Optional" /></Field>
           </div>
           <Field label="ETA"><Input variant="secondary" className="input" type="date" value={eta} onChange={e=>setEta(e.target.value)} /></Field>
-          <button className="btn btn-primary w-full" type="submit"><Plus size={16}/> Add package</button>
+          <div className="flex gap-2">
+            <button className="btn btn-primary flex-1" type="submit"><Plus size={16}/> {editingId ? "Save changes" : "Add package"}</button>
+            {editingId && <button className="btn btn-ghost" type="button" onClick={resetForm}>Cancel</button>}
+          </div>
         </form>
         <p className="mt-4 text-xs text-[var(--muted)]">Carrier API integrations are adapter-based. Manual tracking works now; live carrier status can be connected when credentials are configured.</p>
       </div>
       <div className="card p-5">
         <h3 className="font-semibold mb-4">Packages</h3>
         <div className="space-y-3">
-          {list.length===0 && <Empty title="No packages" hint="Track deliveries so everyone knows whatâ€™s arriving." />}
+          {list.length===0 && <Empty title="No packages" hint="Track deliveries so everyone knows what’s arriving." />}
           {list.map(p => (
             <div key={p.id} className="p-4 rounded-2xl border border-[var(--line)] bg-white/40">
               <div className="flex items-start justify-between gap-3">
-                <div>
+                <div className="min-w-0 flex-1">
                   <p className="font-medium">{p.name}</p>
-                  <p className="text-sm text-[var(--muted)]">{p.carrier || "Carrier"} {p.trackingNumber ? `Â· ${p.trackingNumber}`:""}</p>
-                  <p className="text-xs text-[var(--muted)] mt-1">{p.eta ? `ETA ${relativeDay(p.eta)}` : "No ETA"}</p>
+                  <p className="text-sm text-[var(--muted)]">{p.carrier || "Carrier"} {p.trackingNumber ? "· " + p.trackingNumber : ""}</p>
+                  <p className="text-xs text-[var(--muted)] mt-1">{p.eta ? "ETA " + relativeDay(p.eta) : "No ETA"}</p>
                 </div>
                 <span className={cn("badge capitalize", p.status==="delivered"?"text-green-700 border-green-200 bg-green-50":"")}>{p.status.replace(/_/g," ")}</span>
               </div>
-              <div className="mt-3 flex items-center gap-2">
+              <div className="mt-3 flex items-center gap-2 flex-wrap">
                 {p.status!=="delivered" && <button className="btn btn-secondary btn-sm" onClick={()=>advance(p)}>Advance status</button>}
-                <button className="btn btn-ghost btn-sm text-[var(--muted)]" onClick={()=>deletePackage(p.id)}><Trash2 size={15}/></button>
+                <button className="btn btn-ghost btn-sm !px-2" onClick={()=>editPackage(p)} aria-label={"Edit " + p.name} title="Edit package"><Pencil size={15}/></button>
+                <button className="btn btn-ghost btn-sm text-[var(--muted)]" onClick={()=>deletePackage(p.id)} aria-label={"Delete " + p.name}><Trash2 size={15}/></button>
               </div>
             </div>
           ))}
@@ -609,7 +623,6 @@ function PackagesModule() {
     </div>
   );
 }
-
 function RecipesModule() {
   const recipes = useLiveQuery(() => db.recipes.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
   const [title, setTitle] = useState(""); const [ingredients, setIngredients] = useState(""); const [steps, setSteps] = useState(""); const [servings, setServings] = useState("4");
