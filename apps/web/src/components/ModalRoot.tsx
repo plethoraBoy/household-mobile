@@ -8,6 +8,7 @@ import { createEvent, updateEvent, deleteEvent, createChore, createShoppingItem,
 import { exportBackup, importBackup } from "@/lib/backup";
 import { simulateSync } from "@/lib/sync";
 import { X } from "lucide-react";
+import { Input } from "@heroui/react";
 import { cn } from "@/lib/utils";
 
 export function ModalRoot() {
@@ -56,13 +57,13 @@ function EventModal() {
   return (
     <form onSubmit={save} className="space-y-4">
       <h2 className="text-2xl font-semibold pr-8 display-serif">{existing?"Edit event":"Add event"}</h2>
-      <div><Label>Title</Label><input className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Event title" autoFocus /></div>
+      <div><Label>Title</Label><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Event title" autoFocus /></div>
       <div className="grid grid-cols-3 gap-3">
-        <div><Label>Date</Label><input className="input" type="date" value={date} onChange={e=>setDate(e.target.value)} /></div>
-        <div><Label>Start</Label><input className="input" type="time" value={startTime} onChange={e=>setStartTime(e.target.value)} /></div>
-        <div><Label>End</Label><input className="input" type="time" value={endTime} onChange={e=>setEndTime(e.target.value)} /></div>
+        <div><Label>Date</Label><Input variant="secondary" className="input" type="date" value={date} onChange={e=>setDate(e.target.value)} /></div>
+        <div><Label>Start</Label><Input variant="secondary" className="input" type="time" value={startTime} onChange={e=>setStartTime(e.target.value)} /></div>
+        <div><Label>End</Label><Input variant="secondary" className="input" type="time" value={endTime} onChange={e=>setEndTime(e.target.value)} /></div>
       </div>
-      <div><Label>Location</Label><input className="input" value={location} onChange={e=>setLocation(e.target.value)} placeholder="Optional" /></div>
+      <div><Label>Location</Label><Input variant="secondary" className="input" value={location} onChange={e=>setLocation(e.target.value)} placeholder="Optional" /></div>
       <div><Label>Assign to</Label><div className="flex flex-wrap gap-2">{members.map(m => { const sel=assigneeIds.includes(m.id); return <button type="button" key={m.id} onClick={()=>setAssigneeIds(sel?assigneeIds.filter(x=>x!==m.id):[...assigneeIds,m.id])} className={cn("px-3 py-2 rounded-full text-sm border", sel?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")}>{m.name}</button>; })}</div></div>
       <div className="flex items-center gap-2 pt-2"><button className="btn btn-primary" type="submit">{existing?"Save changes":"Create event"}</button>{existing && <button type="button" className="btn btn-ghost text-red-600" onClick={remove}>Delete</button>}<button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
     </form>
@@ -76,8 +77,8 @@ function ChoreModal() {
   async function save(e: React.FormEvent){ e.preventDefault(); if(!title.trim()) return; await createChore({ title:title.trim(), dueDate:dueDate||null, assigneeIds, priority }); closeModal(); }
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Add chore</h2>
-    <div><Label>Title</Label><input className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="What needs doing?" autoFocus /></div>
-    <div className="grid grid-cols-2 gap-3"><div><Label>Due date</Label><input className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} /></div><div><Label>Priority</Label><select className="input" value={priority} onChange={e=>setPriority(e.target.value as any)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div></div>
+    <div><Label>Title</Label><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="What needs doing?" autoFocus /></div>
+    <div className="grid grid-cols-2 gap-3"><div><Label>Due date</Label><Input variant="secondary" className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} /></div><div><Label>Priority</Label><select className="input" value={priority} onChange={e=>setPriority(e.target.value as any)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div></div>
     <div><Label>Assign to</Label><div className="flex flex-wrap gap-2">{members.map(m => { const sel=assigneeIds.includes(m.id); return <button type="button" key={m.id} onClick={()=>setAssigneeIds(sel?assigneeIds.filter(x=>x!==m.id):[...assigneeIds,m.id])} className={cn("px-3 py-2 rounded-full text-sm border", sel?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")}>{m.name}</button>; })}</div></div>
     <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Add chore</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
@@ -89,8 +90,8 @@ function ShoppingModal() {
   async function save(e: React.FormEvent){ e.preventDefault(); if(!name.trim()) return; await createShoppingItem({ name:name.trim(), category, quantity:quantity||undefined }); closeModal(); }
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Add shopping item</h2>
-    <div><Label>Item</Label><input className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Milk" autoFocus /></div>
-    <div className="grid grid-cols-2 gap-3"><div><Label>Quantity</Label><input className="input" value={quantity} onChange={e=>setQuantity(e.target.value)} placeholder="2" /></div><div><Label>Category</Label><select className="input" value={category} onChange={e=>setCategory(e.target.value)}>{["Groceries","Produce","Dairy","Bakery","Household","Personal care","Other"].map(c=><option key={c}>{c}</option>)}</select></div></div>
+    <div><Label>Item</Label><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Milk" autoFocus /></div>
+    <div className="grid grid-cols-2 gap-3"><div><Label>Quantity</Label><Input variant="secondary" className="input" value={quantity} onChange={e=>setQuantity(e.target.value)} placeholder="2" /></div><div><Label>Category</Label><select className="input" value={category} onChange={e=>setCategory(e.target.value)}>{["Groceries","Produce","Dairy","Bakery","Household","Personal care","Other"].map(c=><option key={c}>{c}</option>)}</select></div></div>
     <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Add item</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
 }
@@ -101,7 +102,7 @@ function NoteModal() {
   async function save(e: React.FormEvent){ e.preventDefault(); if(!title.trim()) return; await createNote({ title:title.trim(), body, pinned:false }); closeModal(); }
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">New note</h2>
-    <div><Label>Title</Label><input className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Note title" autoFocus /></div>
+    <div><Label>Title</Label><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Note title" autoFocus /></div>
     <div><Label>Body</Label><textarea className="input min-h-[160px]" value={body} onChange={e=>setBody(e.target.value)} placeholder="Write something..." /></div>
     <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Save note</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
@@ -115,9 +116,9 @@ function TransactionModal() {
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Log transaction</h2>
     <div className="flex gap-2">{(["expense","income"] as const).map(t => <button type="button" key={t} onClick={()=>setType(t)} className={cn("px-4 py-2 rounded-full text-sm font-semibold border", type===t?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")}>{t}</button>)}</div>
-    <div className="grid grid-cols-2 gap-3"><div><Label>Amount</Label><input className="input" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} /></div><div><Label>Date</Label><input className="input" type="date" value={date} onChange={e=>setDate(e.target.value)} /></div></div>
+    <div className="grid grid-cols-2 gap-3"><div><Label>Amount</Label><Input variant="secondary" className="input" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} /></div><div><Label>Date</Label><Input variant="secondary" className="input" type="date" value={date} onChange={e=>setDate(e.target.value)} /></div></div>
     <div><Label>Category</Label><select className="input" value={category} onChange={e=>setCategory(e.target.value)}>{["Groceries","Dining","Transport","Bills","Household","Shopping","Health","Entertainment","Subscriptions","Salary","Other"].map(c=><option key={c}>{c}</option>)}</select></div>
-    <div><Label>Description</Label><input className="input" value={description} onChange={e=>setDescription(e.target.value)} placeholder="What was this for?" /></div>
+    <div><Label>Description</Label><Input variant="secondary" className="input" value={description} onChange={e=>setDescription(e.target.value)} placeholder="What was this for?" /></div>
     <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Save</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
 }
@@ -129,9 +130,9 @@ function BillModal() {
   async function save(e: React.FormEvent){ e.preventDefault(); const minor=Math.round(parseFloat(amount||"0")*100); if(!name.trim()||!minor||!dueDate) return; await createBill({ name:name.trim(), amountMinor:minor, currency:household?.currency||"INR", dueDate, provider:provider||undefined }); closeModal(); }
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Add bill</h2>
-    <div><Label>Name</Label><input className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Electricity" autoFocus /></div>
-    <div className="grid grid-cols-2 gap-3"><div><Label>Amount</Label><input className="input" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} /></div><div><Label>Due date</Label><input className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} /></div></div>
-    <div><Label>Provider</Label><input className="input" value={provider} onChange={e=>setProvider(e.target.value)} placeholder="Optional" /></div>
+    <div><Label>Name</Label><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Electricity" autoFocus /></div>
+    <div className="grid grid-cols-2 gap-3"><div><Label>Amount</Label><Input variant="secondary" className="input" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} /></div><div><Label>Due date</Label><Input variant="secondary" className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} /></div></div>
+    <div><Label>Provider</Label><Input variant="secondary" className="input" value={provider} onChange={e=>setProvider(e.target.value)} placeholder="Optional" /></div>
     <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Add bill</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
 }
@@ -142,9 +143,9 @@ function TripModal() {
   async function save(e: React.FormEvent){ e.preventDefault(); if(!name.trim()||!destination.trim()||!startDate||!endDate) return; await createTrip({ name:name.trim(), destination:destination.trim(), startDate, endDate, travelerIds:[], notes:"", itinerary:[] }); closeModal(); }
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Plan a trip</h2>
-    <div><Label>Name</Label><input className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="Trip name" autoFocus /></div>
-    <div><Label>Destination</Label><input className="input" value={destination} onChange={e=>setDestination(e.target.value)} placeholder="Where to?" /></div>
-    <div className="grid grid-cols-2 gap-3"><div><Label>Start</Label><input className="input" type="date" value={startDate} onChange={e=>setStartDate(e.target.value)} /></div><div><Label>End</Label><input className="input" type="date" value={endDate} onChange={e=>setEndDate(e.target.value)} /></div></div>
+    <div><Label>Name</Label><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="Trip name" autoFocus /></div>
+    <div><Label>Destination</Label><Input variant="secondary" className="input" value={destination} onChange={e=>setDestination(e.target.value)} placeholder="Where to?" /></div>
+    <div className="grid grid-cols-2 gap-3"><div><Label>Start</Label><Input variant="secondary" className="input" type="date" value={startDate} onChange={e=>setStartDate(e.target.value)} /></div><div><Label>End</Label><Input variant="secondary" className="input" type="date" value={endDate} onChange={e=>setEndDate(e.target.value)} /></div></div>
     <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit">Create trip</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
 }
@@ -194,7 +195,7 @@ function SettingsModal() {
   return (<div className="space-y-5">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Settings</h2>
     <div className="space-y-3">
-      <div><Label>Household name</Label><div className="flex gap-2"><input className="input" value={name} onChange={e=>setName(e.target.value)} /><button className="btn btn-secondary" onClick={saveHousehold}>Save</button></div></div>
+      <div><Label>Household name</Label><div className="flex gap-2"><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} /><button className="btn btn-secondary" onClick={saveHousehold}>Save</button></div></div>
       <div className="flex items-center justify-between gap-4 py-2 border-t border-[var(--line)]">
         <div><p className="font-medium text-sm">Theme</p><p className="text-xs text-[var(--muted)]">Light, dark, or follow system.</p></div>
         <select className="input !w-auto" value={prefs.theme} onChange={e=>{ const theme=e.target.value as any; setPrefs({...prefs, theme}); savePreferences({theme}); }}>
@@ -235,7 +236,7 @@ function InviteModal() {
   return (<div className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Invite a member</h2>
     <p className="text-sm text-[var(--muted)]">Add someone to your household. In local mode, members are stored on this device. When cloud sync is configured, invitations can be sent by email.</p>
-    <div><Label>Email address</Label><input className="input" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com" /></div>
+    <div><Label>Email address</Label><Input variant="secondary" className="input" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com" /></div>
     <div className="flex gap-2"><button className="btn btn-primary" onClick={async()=>{ if(!email.trim()) return; const { addMember } = await import("@/lib/services"); await addMember(DEFAULT_HOUSEHOLD_ID, { name: email.split("@")[0], email: email.trim(), role:"member", color:"#B8A7D8" }); closeModal(); }}>Add member</button><button className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
     <p className="text-xs text-[var(--muted)]">Note: email delivery requires configured API/SMTP. This adds the member locally now.</p>
   </div>);
@@ -268,7 +269,7 @@ function BackupModal() {
   return (<div className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Backup & restore</h2>
     <p className="text-sm text-[var(--muted)]">Export an encrypted local backup of your household data. Backups are encrypted with AES-256-GCM using a key derived from your passphrase (PBKDF2-SHA256). The server never sees plaintext.</p>
-    <div><Label>Backup passphrase</Label><input className="input" type="password" value={passphrase} onChange={e=>setPassphrase(e.target.value)} placeholder="At least 8 characters" /></div>
+    <div><Label>Backup passphrase</Label><Input variant="secondary" className="input" type="password" value={passphrase} onChange={e=>setPassphrase(e.target.value)} placeholder="At least 8 characters" /></div>
     <div className="flex gap-2 flex-wrap">
       <button className="btn btn-primary" onClick={doExport} disabled={busy}>{busy?"Working...":"Export encrypted backup"}</button>
       <button className="btn btn-secondary" onClick={doImport} disabled={busy}>Restore from backup</button>
