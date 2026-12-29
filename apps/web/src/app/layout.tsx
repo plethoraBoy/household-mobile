@@ -1,15 +1,15 @@
 ﻿import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, Plus_Jakarta_Sans } from "next/font/google";
+import { DM_Sans, DM_Serif_Display } from "next/font/google";
 import "./globals.css";
 
-const display = Instrument_Serif({
+const display = DM_Serif_Display({
   subsets: ["latin"],
   weight: "400",
   variable: "--font-display",
   display: "swap",
 });
 
-const sans = Plus_Jakarta_Sans({
+const sans = DM_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
@@ -17,8 +17,8 @@ const sans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Maple Street — Shared Household & Life OS",
-  description: "One home. Everyone connected. Everything organised.",
+  title: "Maple Street | Household OS",
+  description: "A shared space to organise your household, money, plans and everyday life.",
   manifest: "/manifest.json",
 };
 
