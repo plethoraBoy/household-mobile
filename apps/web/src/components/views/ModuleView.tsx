@@ -8,7 +8,7 @@ import { formatMoneyMinor, monthKey } from "@household/shared";
 import { cn, relativeDay } from "@/lib/utils";
 import {
   createChore, toggleChore, deleteChore, createShoppingItem, toggleShoppingItem, deleteShoppingItem,
-  createNote, updateNote, deleteNote, createTransaction, deleteTransaction, createBill, updateBill, markBillPaid, deleteBill,
+  createNote, updateNote, deleteNote, createTransaction, updateTransaction, deleteTransaction, createBill, updateBill, markBillPaid, deleteBill,
   upsertBudget, createSavingsPlan, contributeSavings, createTrip, deleteTrip, createTicket, updateTicket, deleteTicket,
   createPackage, updatePackage, deletePackage, createRecipe, updateRecipe, deleteRecipe, updateTrip, listActivity
 } from "@/lib/services";
@@ -207,14 +207,23 @@ function MoneyModule() {
   const currency = household?.currency || "INR"; const locale = prefs.locale || "en-IN";
   const [type, setType] = useState<"expense"|"income">("expense");
   const [amount, setAmount] = useState(""); const [category, setCategory] = useState("Groceries"); const [desc, setDesc] = useState(""); const [date, setDate] = useState(new Date().toISOString().slice(0,10)); const [memberId, setMemberId] = useState("");
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(""); const [editingId, setEditingId] = useState<string | null>(null);
   const list = txs.filter(t=>!t.deletedAt).filter(t => (t.description+" "+t.category).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   const month = monthKey(new Date());
   const monthTxs = list.filter(t=>monthKey(t.date)===month);
-  const spent = monthTxs.filter(t=>t.type==="expense").reduce((s,t)=>s+t.amountMinor,0);
-  const income = monthTxs.filter(t=>t.type==="income").reduce((s,t)=>s+t.amountMinor,0);
-  const mask = (v:string) => prefs.privacyMode ? "â€¢â€¢â€¢â€¢" : v;
-  async function add(e: React.FormEvent){ e.preventDefault(); const minor = Math.round(parseFloat(amount||"0")*100); if(!minor || !desc.trim()) return; await createTransaction({ type, amountMinor: minor, currency, category, description: desc.trim(), date, memberId: memberId||null }); setAmount(""); setDesc(""); }
+  const spent = monthTxs.filter(t=>t.type==="expense").reduce((sum,t)=>sum+t.amountMinor,0);
+  const income = monthTxs.filter(t=>t.type==="income").reduce((sum,t)=>sum+t.amountMinor,0);
+  const mask = (v:string) => prefs.privacyMode ? "••••" : v;
+  function resetForm() { setEditingId(null); setType("expense"); setAmount(""); setCategory("Groceries"); setDesc(""); setDate(new Date().toISOString().slice(0,10)); setMemberId(""); }
+  function editTransaction(t: typeof list[number]) { setEditingId(t.id); setType(t.type); setAmount(String(t.amountMinor/100)); setCategory(t.category); setDesc(t.description); setDate(t.date); setMemberId(t.memberId || ""); }
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    const minor = Math.round(Number(amount || "0") * 100);
+    if (!Number.isFinite(minor) || minor <= 0 || !desc.trim() || !date) return;
+    const data = { type, amountMinor: minor, currency, category, description: desc.trim(), date, memberId: memberId || null };
+    if (editingId) await updateTransaction(editingId, data); else await createTransaction(data);
+    resetForm();
+  }
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -224,17 +233,20 @@ function MoneyModule() {
       </div>
       <div className="grid grid-cols-1 xl:grid-cols-[0.9fr_1.1fr] gap-6">
         <div className="card p-5">
-          <h3 className="font-semibold mb-4">Log transaction</h3>
+          <h3 className="font-semibold mb-4">{editingId ? "Edit transaction" : "Log transaction"}</h3>
           <form onSubmit={add} className="space-y-3">
             <div className="flex gap-2">{(["expense","income"] as const).map(t => <button type="button" key={t} onClick={()=>setType(t)} className={cn("px-4 py-2 rounded-full text-sm font-semibold border", type===t?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")}>{t[0].toUpperCase()+t.slice(1)}</button>)}</div>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Amount"><Input variant="secondary" className="input" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0.00" /></Field>
-              <Field label="Date"><Input variant="secondary" className="input" type="date" value={date} onChange={e=>setDate(e.target.value)} /></Field>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="Amount"><Input variant="secondary" className="input" type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0.00" required /></Field>
+              <Field label="Date"><Input variant="secondary" className="input" type="date" value={date} onChange={e=>setDate(e.target.value)} required /></Field>
             </div>
             <Field label="Category"><select className="input" value={category} onChange={e=>setCategory(e.target.value)}>{["Groceries","Dining","Transport","Bills","Household","Shopping","Health","Entertainment","Subscriptions","Salary","Other"].map(c=><option key={c}>{c}</option>)}</select></Field>
-            <Field label="Description"><Input variant="secondary" className="input" value={desc} onChange={e=>setDesc(e.target.value)} placeholder="What was this for?" /></Field>
+            <Field label="Description"><Input variant="secondary" className="input" value={desc} onChange={e=>setDesc(e.target.value)} placeholder="What was this for?" required /></Field>
             <Field label="Member"><select className="input" value={memberId} onChange={e=>setMemberId(e.target.value)}><option value="">Household</option>{members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></Field>
-            <button className="btn btn-primary w-full" type="submit"><Plus size={16}/> Save transaction</button>
+            <div className="flex gap-2">
+              <button className="btn btn-primary flex-1" type="submit"><Plus size={16}/> {editingId ? "Save changes" : "Save transaction"}</button>
+              {editingId && <button className="btn btn-ghost" type="button" onClick={resetForm}>Cancel</button>}
+            </div>
           </form>
         </div>
         <div className="card p-5">
@@ -245,14 +257,17 @@ function MoneyModule() {
           <div className="divide-y divide-[var(--line)] max-h-[520px] overflow-auto">
             {list.length===0 && <Empty title="No transactions yet" hint="Log an expense or income to start tracking." />}
             {list.map(t => (
-              <div key={t.id} className="flex items-center gap-3 py-3">
-                <div className={cn("h-9 w-9 rounded-xl flex items-center justify-center text-sm", t.type==="income"?"bg-green-50 text-green-700":"bg-[#F7F2EE] text-[#6b5f58]")}>{t.type==="income"?"+":"â€“"}</div>
+              <div key={t.id} className="flex flex-wrap sm:flex-nowrap items-center gap-3 py-3">
+                <div className={cn("h-9 w-9 rounded-xl flex items-center justify-center text-sm shrink-0", t.type==="income"?"bg-green-50 text-green-700":"bg-[#F7F2EE] text-[#6b5f58]")}>{t.type==="income"?"+":"−"}</div>
                 <div className="flex-1 min-w-0">
                   <p className="font-medium truncate">{t.description}</p>
-                  <p className="text-xs text-[var(--muted)]">{t.category} Â· {relativeDay(t.date)} {t.memberId ? `Â· ${members.find(m=>m.id===t.memberId)?.name||""}`:""}</p>
+                  <p className="text-xs text-[var(--muted)]">{t.category} · {relativeDay(t.date)} {t.memberId ? "· " + (members.find(m=>m.id===t.memberId)?.name||"") : ""}</p>
                 </div>
                 <p className={cn("font-semibold tabular-nums", t.type==="income"?"text-green-700":"text-[var(--ink)]")}>{t.type==="income"?"+":"-"}{mask(formatMoneyMinor(t.amountMinor,t.currency,locale))}</p>
-                <button className="btn btn-ghost btn-sm !px-2 text-[var(--muted)]" onClick={()=>deleteTransaction(t.id)}><Trash2 size={15}/></button>
+                <div className="flex items-center gap-1">
+                  <button className="btn btn-ghost btn-sm !px-2" onClick={()=>editTransaction(t)} aria-label={"Edit " + t.description} title="Edit transaction"><Pencil size={15}/></button>
+                  <button className="btn btn-ghost btn-sm !px-2 text-[var(--muted)]" onClick={()=>deleteTransaction(t.id)} aria-label={"Delete " + t.description}><Trash2 size={15}/></button>
+                </div>
               </div>
             ))}
           </div>
@@ -261,7 +276,6 @@ function MoneyModule() {
     </div>
   );
 }
-
 function BillsModule() {
   const bills = useLiveQuery(() => db.bills.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
   const members = useLiveQuery(() => db.members.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
