@@ -13,7 +13,7 @@ import {
   createPackage, updatePackage, deletePackage, createRecipe, deleteRecipe, listActivity
 } from "@/lib/services";
 import { Plus, Trash2, CheckCircle2, Circle, Search, ChevronRight, TrendingUp, PiggyBank, Plane, Ticket as TicketIcon, Package as PackageIcon, StickyNote, ChefHat, Wallet, Receipt, CalendarDays, ShoppingCart, CheckSquare, Activity, ArrowLeft } from "lucide-react";
-import { Input } from "@heroui/react";
+import { Input, TextArea } from "@heroui/react";
 
 export function ModuleView({ module }: { module: ModuleId }) {
   const { setActiveView } = useAppStore();
@@ -165,7 +165,7 @@ function NotesModule() {
         <h3 className="font-semibold mb-4">New note</h3>
         <form onSubmit={add} className="space-y-3">
           <Field label="Title"><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Note title" /></Field>
-          <Field label="Body"><textarea className="input min-h-[140px]" value={body} onChange={e=>setBody(e.target.value)} placeholder="Write something..." /></Field>
+          <Field label="Body"><TextArea variant="secondary" className="input min-h-[140px]" value={body} onChange={e=>setBody(e.target.value)} placeholder="Write something..." /></Field>
           <button className="btn btn-primary w-full" type="submit"><Plus size={16}/> Save note</button>
         </form>
         <div className="mt-5 divide-y divide-[var(--line)]">
@@ -188,7 +188,7 @@ function NotesModule() {
                 <button className="btn btn-ghost btn-sm text-red-600" onClick={()=>{ deleteNote(selectedNote.id); setSelected(null); }}><Trash2 size={15}/></button>
               </div>
             </div>
-            <textarea className="mt-4 w-full min-h-[320px] bg-transparent outline-none resize-y text-[15px] leading-7 text-[var(--ink)]" value={draftBody} onChange={e=>setDraftBody(e.target.value)} onBlur={()=>{ if (draftBody !== selectedNote.body) void updateNote(selectedNote.id, { body: draftBody }); }} placeholder="Write your note..." aria-label="Note content" />
+            <TextArea variant="secondary" className="mt-4 w-full min-h-[320px] bg-transparent outline-none resize-y text-[15px] leading-7 text-[var(--ink)]" value={draftBody} onChange={e=>setDraftBody(e.target.value)} onBlur={()=>{ if (draftBody !== selectedNote.body) void updateNote(selectedNote.id, { body: draftBody }); }} placeholder="Write your note..." aria-label="Note content" />
             <p className="mt-4 text-xs text-[var(--muted)]">Saved locally Â· synced when available.</p>
           </div>
         ) : (
@@ -559,8 +559,8 @@ function RecipesModule() {
         <form onSubmit={add} className="space-y-3">
           <Field label="Title"><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Recipe name" /></Field>
           <Field label="Servings"><Input variant="secondary" className="input" type="number" min="1" value={servings} onChange={e=>setServings(e.target.value)} /></Field>
-          <Field label="Ingredients (one per line)"><textarea className="input min-h-[120px]" value={ingredients} onChange={e=>setIngredients(e.target.value)} placeholder="Pasta&#10;Tomato puree&#10;Garlic" /></Field>
-          <Field label="Steps (one per line)"><textarea className="input min-h-[120px]" value={steps} onChange={e=>setSteps(e.target.value)} placeholder="Boil pasta&#10;Make sauce&#10;Combine and serve" /></Field>
+          <Field label="Ingredients (one per line)"><TextArea variant="secondary" className="input min-h-[120px]" value={ingredients} onChange={e=>setIngredients(e.target.value)} placeholder="Pasta&#10;Tomato puree&#10;Garlic" /></Field>
+          <Field label="Steps (one per line)"><TextArea variant="secondary" className="input min-h-[120px]" value={steps} onChange={e=>setSteps(e.target.value)} placeholder="Boil pasta&#10;Make sauce&#10;Combine and serve" /></Field>
           <button className="btn btn-primary w-full" type="submit"><Plus size={16}/> Save recipe</button>
         </form>
       </div>
