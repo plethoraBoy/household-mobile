@@ -26,7 +26,7 @@ export function HouseView() {
 
   const currency = household?.currency || "INR";
   const locale = prefs.locale || "en-IN";
-  const mask = (v: string) => prefs.privacyMode ? "â€¢â€¢â€¢â€¢" : v;
+  const mask = (v: string) => prefs.privacyMode ? "••••" : v;
   const m = (minor: number) => mask(formatMoneyMinor(minor, currency, locale));
 
   const thisMonth = monthKey(new Date());
@@ -93,7 +93,7 @@ export function HouseView() {
             </div>
           </div>
           <div className="hidden md:flex items-end gap-3 text-5xl opacity-80 select-none" aria-hidden>
-            <span>ðŸ </span><span className="text-4xl">ðŸŒ³</span><span className="text-3xl">ðŸª´</span>
+            <span>🏠</span><span className="text-4xl">🌳</span><span className="text-3xl">🪴</span>
           </div>
         </div>
       </div>
@@ -151,12 +151,12 @@ export function HouseView() {
                   <h3 className="mt-2 text-2xl font-semibold tracking-tight display-serif">{nextTrip.name}</h3>
                   <p className="mt-1 text-[var(--muted)]">{nextTrip.destination}</p>
                   <p className="mt-4 text-3xl font-semibold tabular-nums">{tripCountdown !== null ? (tripCountdown <= 0 ? "Today" : `in ${tripCountdown} days`) : ""}</p>
-                  <p className="mt-1 text-sm text-[var(--muted)]">{new Date(nextTrip.startDate+"T00:00:00").toLocaleDateString("en-US",{month:"long",day:"numeric"})} â€“ {new Date(nextTrip.endDate+"T00:00:00").toLocaleDateString("en-US",{month:"long",day:"numeric"})}</p>
+                  <p className="mt-1 text-sm text-[var(--muted)]">{new Date(nextTrip.startDate+"T00:00:00").toLocaleDateString("en-US",{month:"long",day:"numeric"})} – {new Date(nextTrip.endDate+"T00:00:00").toLocaleDateString("en-US",{month:"long",day:"numeric"})}</p>
                 </>
               ) : (
                 <>
                   <h3 className="mt-2 text-2xl font-semibold display-serif">No trip planned</h3>
-                  <p className="mt-2 text-[var(--muted)]">When you add one, itâ€™ll show up here with a countdown.</p>
+                  <p className="mt-2 text-[var(--muted)]">When you add one, it’ll show up here with a countdown.</p>
                   <button className="btn btn-secondary btn-sm mt-4" onClick={() => openModal({type:"trip"})}>Plan a trip</button>
                 </>
               )}
