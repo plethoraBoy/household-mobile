@@ -9,6 +9,7 @@ import { cn, formatTimeLabel, humanCountdown, isSameDay, parseDateInput, todayKe
 import { formatMoneyMinor, monthKey } from "@household/shared";
 import { Plus, ChevronRight, CheckCircle2, Circle, Clock, MapPin, ShoppingCart, Receipt, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
+import { Button } from "@heroui/react";
 
 export function TodayView() {
   const { selectedMemberId, setSelectedMemberId, openModal, setComposerDraft, prefs } = useAppStore();
@@ -100,9 +101,9 @@ export function TodayView() {
               </button>
             ))}
           </div>
-          <button className="btn btn-primary" onClick={() => openModal({ type: "event", defaultDate: todayStr })}>
+          <Button variant="primary" onPress={() => openModal({ type: "event", defaultDate: todayStr })}>
             <Plus size={16} /> Add event
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -202,7 +203,7 @@ export function TodayView() {
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Left This Month */}
-            <button className="card p-5 text-left hover:shadow-float transition-shadow" onClick={() => { useAppStore.getState().setPrefs({ customNav: "money" } as any); openModal({type:"none"}); }}>
+            <button className="card p-5 text-left hover:shadow-float transition-shadow" onClick={() => useAppStore.getState().openModule("money")}>
               <div className="flex items-center justify-between">
                 <p className="text-sm font-medium text-[var(--muted)]">Left this month</p>
                 <ChevronRight size={16} className="text-[var(--muted)]" />
@@ -236,7 +237,7 @@ export function TodayView() {
             </button>
 
             {/* On the list */}
-            <button className="card p-5 text-left hover:shadow-float transition-shadow" onClick={() => openModal({type:"shopping"})}>
+            <button className="card p-5 text-left hover:shadow-float transition-shadow" onClick={() => useAppStore.getState().openModule("shopping")}>
               <div className="flex items-center justify-between">
                 <p className="text-sm font-medium text-[var(--muted)]">On the list</p>
                 <ChevronRight size={16} className="text-[var(--muted)]" />
@@ -250,7 +251,7 @@ export function TodayView() {
             </button>
 
             {/* Bills */}
-            <button className="card p-5 text-left hover:shadow-float transition-shadow" onClick={() => { /* go to bills */ }}>
+            <button className="card p-5 text-left hover:shadow-float transition-shadow" onClick={() => useAppStore.getState().openModule("bills")}>
               <div className="flex items-center justify-between">
                 <p className="text-sm font-medium text-[var(--muted)]">Bills</p>
                 <ChevronRight size={16} className="text-[var(--muted)]" />
