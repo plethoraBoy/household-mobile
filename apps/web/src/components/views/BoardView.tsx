@@ -39,17 +39,17 @@ export function BoardView() {
     }
     for (const b of bills.filter(x=>!x.deletedAt)) {
       const col: ColumnId = b.status === "paid" ? "done" : (b.status === "overdue" || b.status === "due") ? "waiting" : "scheduled";
-      out.push({ id: b.id, kind:"bill", title: b.name, meta: `${b.status} Â· ${b.dueDate}`, assignee: members.find(m=>m.id===b.assigneeId)?.initials, column: col });
+      out.push({ id: b.id, kind:"bill", title: b.name, meta: `${b.status} · ${b.dueDate}`, assignee: members.find(m=>m.id===b.assigneeId)?.initials, column: col });
     }
     for (const s of shopping.filter(x=>!x.deletedAt)) {
       const col: ColumnId = s.bought ? "done" : "inbox";
-      out.push({ id: s.id, kind:"shopping", title: s.name, meta: `Shopping${s.category?` Â· ${s.category}`:""}`, column: col });
+      out.push({ id: s.id, kind:"shopping", title: s.name, meta: `Shopping${s.category?` · ${s.category}`:""}`, column: col });
     }
     for (const n of notes.filter(x=>!x.deletedAt).slice(0,6)) {
       out.push({ id: n.id, kind:"note", title: n.title, meta: "Note", column: "inbox" });
     }
     for (const t of trips.filter(x=>!x.deletedAt)) {
-      out.push({ id: t.id, kind:"trip", title: t.name, meta: `Trip Â· ${t.destination}`, column: "scheduled" });
+      out.push({ id: t.id, kind:"trip", title: t.name, meta: `Trip · ${t.destination}`, column: "scheduled" });
     }
     const q = filter.toLowerCase().trim();
     return q ? out.filter(c => (c.title+" "+c.meta).toLowerCase().includes(q)) : out;
@@ -91,7 +91,7 @@ export function BoardView() {
         <div className="flex items-center gap-2 flex-wrap">
           <div className={cn("inline-flex items-center gap-2 px-3 py-2 rounded-full text-xs font-medium border", typeof navigator !== "undefined" && !navigator.onLine ? "bg-amber-50 border-amber-200 text-amber-800" : "bg-white/60 border-[var(--line)] text-[var(--muted)]")}>
             {typeof navigator !== "undefined" && !navigator.onLine ? <WifiOff size={14}/> : <RefreshCw size={14}/>}
-            {typeof navigator !== "undefined" && !navigator.onLine ? "Offline Â· Local mode" : "Local-first Â· Sync ready"}
+            {typeof navigator !== "undefined" && !navigator.onLine ? "Offline · Local mode" : "Local-first · Sync ready"}
           </div>
           <input className="input !w-52 !py-2 text-sm" placeholder="Filter cards..." value={filter} onChange={e=>setFilter(e.target.value)} />
         </div>
@@ -128,7 +128,7 @@ export function BoardView() {
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium leading-snug">{card.title}</p>
                         <div className="mt-2 flex items-center justify-between gap-2">
-                          <span className="text-[10px] uppercase tracking-wide text-[var(--muted)]">{card.kind} Â· {card.meta}</span>
+                          <span className="text-[10px] uppercase tracking-wide text-[var(--muted)]">{card.kind} · {card.meta}</span>
                           {card.assignee && <span className="h-5 w-5 rounded-full bg-[#6E9CF6] text-white text-[8px] font-bold flex items-center justify-center">{card.assignee}</span>}
                         </div>
                       </div>
