@@ -29,5 +29,9 @@ jobs:
         run: pnpm --filter @household/web typecheck
       - name: Unit tests
         run: pnpm --filter @household/web test
+      - name: Install browser for end-to-end tests
+        run: pnpm exec playwright install --with-deps chromium
+      - name: End-to-end tests
+        run: pnpm --filter @household/web test:e2e
       - name: Production build
         run: pnpm --filter @household/web build
