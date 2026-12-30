@@ -248,7 +248,7 @@ export function AppShell() {
 
       {/* Floating mobile bottom navigation */}
       <nav aria-label="Primary mobile" className="md:hidden fixed inset-x-0 z-40 flex items-center justify-between gap-3 px-4" style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}>
-        <div className="glass rounded-[9999px] px-2 py-1.5 flex items-center gap-1 shadow-float">
+        <div className="glass rounded-[9999px] px-2 py-1.5 flex items-center gap-1 shadow-float max-w-[calc(100vw-5.5rem)] overflow-x-auto no-scrollbar flex-none">
           {((prefs.bottomNavItems && prefs.bottomNavItems.length ? prefs.bottomNavItems : ["today","calendar","house","custom","more"]) as string[])
             .filter((id) => id !== "more")
             .slice(0, 6)
