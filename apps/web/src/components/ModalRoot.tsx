@@ -77,7 +77,7 @@ function EventModal() {
     <form onSubmit={save} className="space-y-4">
       <h2 className="text-2xl font-semibold pr-8 display-serif">{existing?"Edit event":"Add event"}</h2>
       <div><Label>Title</Label><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Event title" autoFocus /></div>
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div><Label>Date</Label><Input variant="secondary" className="input" type="date" value={date} onChange={e=>setDate(e.target.value)} /></div>
         <div><Label>Start</Label><Input variant="secondary" className="input" type="time" value={startTime} onChange={e=>setStartTime(e.target.value)} /></div>
         <div><Label>End</Label><Input variant="secondary" className="input" type="time" value={endTime} onChange={e=>setEndTime(e.target.value)} /></div>
