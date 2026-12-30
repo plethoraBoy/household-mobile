@@ -9,6 +9,14 @@ import { cn } from "@/lib/utils";
 import { Plus, GripVertical, WifiOff, RefreshCw } from "lucide-react";
 import { Input } from "@heroui/react";
 
+const EMPTY_ROWS: never[] = [];
+
+/** Live Dexie rows with a stable empty fallback, safe to use in hook deps. */
+function useLiveRows<T>(querier: () => Promise<T[]>): T[] {
+  const rows = useLiveQuery(querier, []);
+  return useMemo(() => rows ?? EMPTY_ROWS, [rows]);
+}
+
 type ColumnId = "inbox" | "scheduled" | "in_progress" | "waiting" | "done";
 const COLUMNS: { id: ColumnId; label: string; hint: string }[] = [
   { id: "inbox", label: "Inbox / Backlog", hint: "New and unplanned" },
@@ -22,12 +30,12 @@ type Card = { id: string; kind: "chore" | "bill" | "shopping" | "note" | "trip";
 
 export function BoardView() {
   const { prefs } = useAppStore();
-  const members = useLiveQuery(() => db.members.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const chores = useLiveQuery(() => db.chores.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const bills = useLiveQuery(() => db.bills.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const shopping = useLiveQuery(() => db.shopping.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const notes = useLiveQuery(() => db.notes.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const trips = useLiveQuery(() => db.trips.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const members = useLiveRows(() => db.members.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
+  const chores = useLiveRows(() => db.chores.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
+  const bills = useLiveRows(() => db.bills.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
+  const shopping = useLiveRows(() => db.shopping.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
+  const notes = useLiveRows(() => db.notes.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
+  const trips = useLiveRows(() => db.trips.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
   const [drag, setDrag] = useState<Card | null>(null);
   const [quickAdd, setQuickAdd] = useState("");
   const [filter, setFilter] = useState("");

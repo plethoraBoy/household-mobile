@@ -7,6 +7,7 @@ import { db, DEFAULT_HOUSEHOLD_ID } from "@/lib/db";
 import { Paperclip, Camera, Mic, Send, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatMoneyMinor } from "@household/shared";
+import { parseReceiptText, runOcr } from "@/lib/ocr";
 
 type ChatMsg = { role: "user" | "assistant"; text: string };
 
@@ -25,6 +26,7 @@ export function Composer() {
   useEffect(() => { const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches; for (const r of [listRef, mobileListRef]) r.current?.scrollTo({ top: r.current.scrollHeight, behavior: smooth ? "smooth" : "auto" }); }, [messages, open]);
   useEffect(() => { if (!open) return; const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); }; window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey); }, [open]);
   function handleVoice() { startVoice((text) => { setInput((prev) => prev ? prev + " " + text : text); setOpen(true); }, (msg) => setMessages((m) => [...m, { role: "assistant", text: msg }])); }
+  function notifyAssistant(msg: string) { setMessages((m) => [...m, { role: "assistant", text: msg }]); setOpen(true); }
 
   async function handleSubmit(text?: string) {
     const value = (text ?? input).trim();
@@ -63,8 +65,8 @@ export function Composer() {
                 {busy && <div className="text-xs text-[var(--muted)]">Thinking…</div>}
               </div>
               <div className="flex items-center gap-1 border-t border-[var(--line)] p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]">
-                <button type="button" className="btn btn-ghost !px-3 !py-3" aria-label="Attach image or file" onClick={() => handleAttach("file")}><Paperclip size={18} /></button>
-                <button type="button" className="btn btn-ghost !px-3 !py-3" aria-label="Camera" onClick={() => handleAttach("camera")}><Camera size={18} /></button>
+                <button type="button" className="btn btn-ghost !px-3 !py-3" aria-label="Attach image or file" onClick={() => handleAttach("file", notifyAssistant)}><Paperclip size={18} /></button>
+                <button type="button" className="btn btn-ghost !px-3 !py-3" aria-label="Camera" onClick={() => handleAttach("camera", notifyAssistant)}><Camera size={18} /></button>
                 <input aria-label="Ask the household assistant" autoFocus className="input !min-h-[44px] flex-1 min-w-0" placeholder="Add an event or ask anything" value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSubmit(); } }} />
                 <button type="button" className="btn btn-ghost !px-3 !py-3" aria-label="Voice input" onClick={handleVoice}><Mic size={18} /></button>
                 <button type="button" className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] disabled:opacity-50" onClick={() => handleSubmit()} disabled={!input.trim() || busy} aria-label="Send"><Send size={17} /></button>
@@ -101,8 +103,8 @@ export function Composer() {
         )}
 
         <div className="glass rounded-full p-2 flex items-center gap-2 shadow-float">
-          <button className="btn btn-ghost !px-3 !py-3" aria-label="Attach image or file" onClick={() => handleAttach("file")} title="Attach (import)"><Paperclip size={18}/></button>
-          <button className="btn btn-ghost !px-3 !py-3 hidden sm:inline-flex" aria-label="Camera" onClick={() => handleAttach("camera")} title="Camera capture"><Camera size={18}/></button>
+          <button className="btn btn-ghost !px-3 !py-3" aria-label="Attach image or file" onClick={() => handleAttach("file", notifyAssistant)} title="Attach (import)"><Paperclip size={18}/></button>
+          <button className="btn btn-ghost !px-3 !py-3 hidden sm:inline-flex" aria-label="Camera" onClick={() => handleAttach("camera", notifyAssistant)} title="Camera capture"><Camera size={18}/></button>
           <input
             className="flex-1 bg-transparent outline-none px-2 py-3 text-[15px] placeholder:text-[var(--muted)] min-w-0"
             placeholder="Add an event or ask anything"
@@ -121,7 +123,7 @@ export function Composer() {
   );
 }
 
-async function handleAttach(mode: "file" | "camera") {
+async function handleAttach(mode: "file" | "camera", notify: (msg: string) => void = () => {}) {
   const input = document.createElement("input");
   input.type = "file";
   input.accept = mode === "camera" ? "image/*" : "image/*,.pdf,.json,.backup";
@@ -129,14 +131,41 @@ async function handleAttach(mode: "file" | "camera") {
   input.onchange = async () => {
     const file = input.files?.[0];
     if (!file) return;
-    // For backup files, route to settings/backup flow by a simple message.
+    // Backup files go through the encrypted import flow, never plain attach.
     if (file.name.endsWith(".backup") || file.name.endsWith(".json")) {
-      alert(`Selected ${file.name}. Open Settings → Backup & Restore to import this file safely.`);
+      notify(`Selected ${file.name}. Open Settings → Backup & Restore to import this file safely with its passphrase.`);
       return;
     }
-    // For images/PDFs, store a basic "receipt" note so the flow is real (OCR extraction is a documented extension point).
-    await createNote({ title: `Scanned receipt: ${file.name}`, body: `Attachment captured (${Math.round(file.size/1024)} KB). OCR extraction: configure an OCR provider in Settings/AI for automatic field extraction. You can log the amount manually in Money.`, pinned: false, category: "Receipts" });
-    alert(`Captured ${file.name}. A receipt note was saved. For automatic OCR extraction, configure an OCR provider (see docs).`);
+    const isImage = file.type.startsWith("image/");
+    if (isImage) {
+      notify(`Reading ${file.name} with OCR…`);
+      try {
+        const rawText = await runOcr(file);
+        const parsed = parseReceiptText(rawText);
+        const household = await db.households.get(DEFAULT_HOUSEHOLD_ID);
+        const currency = household?.currency || "INR";
+        const facts: string[] = [];
+        if (parsed.totalMinor != null) facts.push(`Detected total: ${formatMoneyMinor(parsed.totalMinor, currency)}`);
+        if (parsed.date) facts.push(`Detected date: ${parsed.date}`);
+        const body = [
+          facts.length ? facts.join("\n") : "",
+          parsed.text ? `--- Extracted text ---\n${parsed.text.slice(0, 4000)}` : "(No text could be extracted from this image.)",
+        ].filter(Boolean).join("\n\n");
+        await createNote({ title: `Receipt: ${file.name}`, body, pinned: false, category: "Receipts" });
+        notify(parsed.text
+          ? `Saved a receipt note from ${file.name}.${facts.length ? ` ${facts.join(" · ")}.` : " No total/date was detected — check the note."} Log it in Money when ready.`
+          : `Saved ${file.name} as a receipt note, but OCR found no readable text (blurry or low contrast?). You can log the amount manually in Money.`);
+        return;
+      } catch (err) {
+        // OCR needs network access on first run (Tesseract.js core/language
+        // data load lazily). Fall back to a metadata note, never fake a result.
+        await createNote({ title: `Scanned receipt: ${file.name}`, body: `Attachment captured (${Math.round(file.size / 1024)} KB). OCR could not run: ${err instanceof Error ? err.message : "unknown error"}. OCR loads its engine/language data on first use and needs a connection then.`, pinned: false, category: "Receipts" });
+        notify(`Captured ${file.name} and saved a receipt note, but OCR failed (${err instanceof Error ? err.message : "unknown error"}). OCR needs a connection on first use to load its engine. You can log the amount manually in Money.`);
+        return;
+      }
+    }
+    await createNote({ title: `Attachment: ${file.name}`, body: `Attachment captured (${Math.round(file.size / 1024)} KB, ${file.type || "unknown type"}). OCR supports images — attach a photo of the receipt for text extraction.`, pinned: false, category: "Receipts" });
+    notify(`Captured ${file.name} and saved a note. OCR works on receipt photos (images); this file type was stored as metadata only.`);
   };
   input.click();
 }

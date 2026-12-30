@@ -2,8 +2,11 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { z } from "zod";
+import nodemailer from "nodemailer";
+import * as webpush from "web-push";
+import { pathToFileURL } from "node:url";
 
-const app = express();
+export const app = express();
 const port = Number(process.env.PORT || 4000);
 const origin = process.env.CORS_ORIGIN || "http://localhost:3000";
 
@@ -82,6 +85,141 @@ app.post("/api/ai/command", (req, res) => {
   return res.status(501).json({ ok: false, error: "Server AI provider wiring is scaffolded; configure provider adapter before enabling." });
 });
 
-app.listen(port, () => {
-  console.log(`Household API listening on http://localhost:${port}`);
+// ---------------------------------------------------------------------------
+// Email (SMTP) — real sending when SMTP_* env vars are configured.
+// ---------------------------------------------------------------------------
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+}
+
+export function isEmailConfigured(): boolean {
+  return Boolean(process.env.SMTP_HOST && process.env.MAIL_FROM);
+}
+
+function createMailTransport() {
+  return nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: Number(process.env.SMTP_PORT || 587),
+    secure: process.env.SMTP_SECURE === "true",
+    auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS || "" } : undefined,
+  });
+}
+
+const inviteEmailSchema = z.object({
+  to: z.string().email(),
+  householdName: z.string().max(120).optional(),
+  inviterName: z.string().max(80).optional(),
 });
+
+app.post("/api/email/invite", async (req, res) => {
+  const parsed = inviteEmailSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ ok: false, error: "A valid recipient email address is required." });
+  if (!isEmailConfigured()) {
+    return res.status(501).json({
+      ok: false,
+      error: "Email delivery is not configured. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and MAIL_FROM in the API environment (see INTEGRATIONS.md).",
+    });
+  }
+  const { to, householdName, inviterName } = parsed.data;
+  const house = householdName?.trim() || "your household";
+  const fromName = inviterName?.trim();
+  try {
+    await createMailTransport().sendMail({
+      from: process.env.MAIL_FROM,
+      to,
+      subject: `You've been invited to ${house} on Household OS`,
+      text: `${fromName ? `${fromName} invited you` : "You've been invited"} to join ${house} on Household OS.\nOpen Household OS and use Sharing/Invite details from your household member to join.\nIf you did not expect this, you can ignore this email.`,
+      html: `<p>${fromName ? `${escapeHtml(fromName)} invited you` : "You've been invited"} to join <strong>${escapeHtml(house)}</strong> on Household OS.</p><p>Open Household OS to get started. If you did not expect this, you can ignore this email.</p>`,
+    });
+    res.json({ ok: true, sentTo: to });
+  } catch (err) {
+    console.error("invite email failed", err);
+    res.status(502).json({ ok: false, error: "The mail server could not send the invitation. Check SMTP configuration and try again." });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Web Push — subscriptions stored in memory (demo store, like sync ops);
+// sending is real when VAPID keys are configured.
+// ---------------------------------------------------------------------------
+
+export type PushSubscriptionRecord = { endpoint: string; keys: { p256dh: string; auth: string } };
+export const pushSubscriptions = new Map<string, PushSubscriptionRecord>();
+
+export function isPushConfigured(): boolean {
+  return Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
+}
+
+function configurePush() {
+  if (!isPushConfigured()) return false;
+  webpush.setVapidDetails(process.env.VAPID_SUBJECT || "mailto:admin@example.com", process.env.VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!);
+  return true;
+}
+
+const pushSubSchema = z.object({
+  endpoint: z.string().url(),
+  keys: z.object({ p256dh: z.string().min(1), auth: z.string().min(1) }),
+});
+
+app.get("/api/push/status", (_req, res) => {
+  res.json({ ok: true, configured: isPushConfigured(), subscriptions: pushSubscriptions.size, publicKey: isPushConfigured() ? process.env.VAPID_PUBLIC_KEY : null });
+});
+
+app.post("/api/push/subscribe", (req, res) => {
+  const parsed = pushSubSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ ok: false, error: "A valid push subscription (endpoint + keys) is required." });
+  pushSubscriptions.set(parsed.data.endpoint, parsed.data);
+  res.json({ ok: true, configured: isPushConfigured(), subscriptions: pushSubscriptions.size });
+});
+
+app.delete("/api/push/subscribe", (req, res) => {
+  const parsed = pushSubSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ ok: false, error: "A valid push subscription (endpoint + keys) is required." });
+  const removed = pushSubscriptions.delete(parsed.data.endpoint);
+  res.json({ ok: true, removed, subscriptions: pushSubscriptions.size });
+});
+
+const pushSendSchema = z.object({
+  title: z.string().max(120).optional(),
+  body: z.string().max(500).optional(),
+  url: z.string().max(500).optional(),
+});
+
+app.post("/api/push/send", async (req, res) => {
+  const parsed = pushSendSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ ok: false, error: parsed.error.flatten() });
+  if (process.env.PUSH_API_TOKEN && req.header("x-push-token") !== process.env.PUSH_API_TOKEN) {
+    return res.status(401).json({ ok: false, error: "A valid x-push-token header is required." });
+  }
+  if (!configurePush()) {
+    return res.status(501).json({
+      ok: false,
+      error: "Push sending is not configured. Set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in the API environment (see INTEGRATIONS.md).",
+    });
+  }
+  const payload = JSON.stringify({
+    title: parsed.data.title || "Household OS",
+    body: parsed.data.body || "You have an update in your household.",
+    url: parsed.data.url || "/",
+  });
+  let sent = 0;
+  const failed: string[] = [];
+  for (const sub of [...pushSubscriptions.values()]) {
+    try {
+      await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload);
+      sent++;
+    } catch (err: any) {
+      failed.push(sub.endpoint);
+      if (err?.statusCode === 404 || err?.statusCode === 410) pushSubscriptions.delete(sub.endpoint);
+    }
+  }
+  res.json({ ok: true, sent, failed: failed.length, subscriptions: pushSubscriptions.size });
+});
+
+// Only listen when run directly (not when imported by tests).
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  app.listen(port, () => {
+    console.log(`Household API listening on http://localhost:${port}`);
+  });
+}

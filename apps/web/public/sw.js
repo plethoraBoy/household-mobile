@@ -1,6 +1,6 @@
 /* Household OS service worker — static app-shell cache for the exported PWA.
    Data lives in IndexedDB (Dexie) and is never cached here. */
-const CACHE = "household-os-v1";
+const CACHE = "household-os-v2";
 const SHELL = ["/", "/index.html", "/manifest.json", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -42,4 +42,25 @@ self.addEventListener("fetch", (event) => {
       });
     })
   );
+});
+
+// Web Push: display notifications sent by the Household OS API.
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; } catch (e) { payload = { body: event.data ? event.data.text() : "" }; }
+  event.waitUntil(self.registration.showNotification(payload.title || "Household OS", {
+    body: payload.body || "You have an update in your household.",
+    icon: "/icon-192.png",
+    badge: "/icon-192.png",
+    data: { url: payload.url || "/" },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || "/";
+  event.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
+    for (const win of wins) { if ("focus" in win) { win.focus(); return win.navigate(url); } }
+    return clients.openWindow(url);
+  }));
 });
