@@ -4,7 +4,7 @@ export const RoleSchema = z.enum(["owner", "member", "guest"]);
 export type Role = z.infer<typeof RoleSchema>;
 
 export const EntityTypeSchema = z.enum([
-  "event","chore","shopping_item","note","recipe","transaction","bill","budget","savings_plan","trip","ticket","package","household","member","inventory","meal_plan","maintenance","document","shared_expense","settlement"
+  "event","chore","shopping_item","note","recipe","transaction","bill","budget","savings_plan","trip","ticket","package","household","member","inventory","meal_plan","maintenance","document","shared_expense","settlement","habit","habit_completion","account","subscription","utility_account","utility_reading","contact","notification","vehicle","pet","pet_care"
 ]);
 export type EntityType = z.infer<typeof EntityTypeSchema>;
 
@@ -213,6 +213,55 @@ export type SharedExpense = BaseEntity & {
 export type Settlement = BaseEntity & {
   fromId: string; toId: string; amountMinor: number; currency: string; date: string; note?: string | null;
 };
+/* ---------- v3 entities (additive) ---------- */
+export type HabitSchedule = "daily" | "weekly";
+export type Habit = BaseEntity & {
+  name: string; schedule: HabitSchedule; targetPerWeek?: number | null;
+  memberId?: string | null; color?: string | null; notes?: string | null;
+};
+export type HabitCompletion = BaseEntity & { habitId: string; date: string; memberId?: string | null };
+export type Account = BaseEntity & {
+  name: string; type: "cash" | "bank" | "wallet" | "card" | "other";
+  openingMinor: number; currency: string; notes?: string | null;
+};
+export type Subscription = BaseEntity & {
+  name: string; provider?: string | null; amountMinor: number; currency: string;
+  billingCycle: "weekly" | "monthly" | "yearly" | "custom";
+  nextRenewalDate: string | null; status: "active" | "cancelled" | "paused";
+  category?: string | null; notes?: string | null;
+};
+export type UtilityAccount = BaseEntity & {
+  kind: "electricity" | "water" | "gas" | "internet" | "other";
+  provider: string; accountNumber?: string | null; currency: string; notes?: string | null;
+};
+export type UtilityReading = BaseEntity & {
+  accountId: string; date: string; value: number; unit: string;
+  amountMinor?: number | null; notes?: string | null;
+};
+export type HouseholdContact = BaseEntity & {
+  name: string; kind: "general" | "emergency" | "service" | "other";
+  phone?: string | null; email?: string | null; role?: string | null; notes?: string | null;
+};
+export type AppNotification = BaseEntity & {
+  title: string; body: string;
+  category: "bills" | "maintenance" | "inventory" | "documents" | "tasks" | "habits" | "travel" | "system";
+  dedupeKey: string; read: boolean; targetModule?: string | null;
+};
+export type Vehicle = BaseEntity & {
+  name: string; make?: string | null; model?: string | null; year?: number | null;
+  plate?: string | null; insuranceExpiry?: string | null; nextServiceDate?: string | null;
+  serviceHistory: { id: string; date: string; note: string; costMinor?: number | null }[];
+  notes?: string | null;
+};
+export type Pet = BaseEntity & {
+  name: string; species: string; breed?: string | null;
+  feedingSchedule?: string | null; nextVetDate?: string | null; vaccinationDate?: string | null;
+  notes?: string | null;
+};
+export type PetCareRecord = BaseEntity & {
+  petId: string; date: string; kind: "feeding" | "vet" | "vaccination" | "grooming" | "other"; note: string;
+};
+
 
 export type ActivityLog = {
   id: string;
@@ -246,7 +295,7 @@ export type SyncOp = {
 };
 
 export type UserPreferences = {
-  customNav: "money" | "bills" | "budgets" | "plan" | "activity" | "calendar" | "chores" | "shopping" | "notes" | "recipes" | "trips" | "tickets" | "packages" | "inventory" | "meals" | "maintenance" | "documents" | "sharing" | "reports" | "none";
+  customNav: "money" | "bills" | "budgets" | "plan" | "activity" | "calendar" | "chores" | "shopping" | "notes" | "recipes" | "trips" | "tickets" | "packages" | "inventory" | "meals" | "maintenance" | "documents" | "sharing" | "reports" | "habits" | "accounts" | "subscriptions" | "utilities" | "contacts" | "notifications" | "vehicles" | "pets" | "none";
   theme: "light" | "dark" | "system";
   privacyMode: boolean;
   showBalances: boolean;
@@ -447,6 +496,69 @@ export const addMemberSchemaStrict = z.object({
   role: z.enum(["owner","member","guest"]).default("member"), color: z.string().trim().max(24).optional(),
 });
 
+/* ---------- v3 strict schemas ---------- */
+export const createHabitSchemaStrict = z.object({
+  name: trimmed(120),
+  schedule: z.enum(["daily", "weekly"]).default("daily"),
+  targetPerWeek: z.number().int().min(1).max(7).nullable().optional(),
+  memberId: z.string().trim().max(64).nullable().optional(),
+  color: z.string().trim().max(24).nullable().optional(),
+  notes: z.string().trim().max(500).nullable().optional(),
+});
+export const createHabitCompletionSchemaStrict = z.object({
+  habitId: z.string().trim().min(1), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date"),
+  memberId: z.string().trim().max(64).nullable().optional(),
+});
+export const createAccountSchemaStrict = z.object({
+  name: trimmed(120), type: z.enum(["cash","bank","wallet","card","other"]).default("cash"),
+  openingMinor: z.number().finite("Amount must be a valid number").int("Amounts use whole minor units").min(-Number.MAX_SAFE_INTEGER).max(Number.MAX_SAFE_INTEGER).default(0),
+  currency: currencyCode, notes: z.string().trim().max(500).nullable().optional(),
+});
+export const createSubscriptionSchemaStrict = z.object({
+  name: trimmed(160), provider: z.string().trim().max(120).nullable().optional(),
+  amountMinor, currency: currencyCode,
+  billingCycle: z.enum(["weekly","monthly","yearly","custom"]).default("monthly"),
+  nextRenewalDate: optionalDate, status: z.enum(["active","cancelled","paused"]).default("active"),
+  category: z.string().trim().max(60).nullable().optional(), notes: z.string().trim().max(500).nullable().optional(),
+});
+export const createUtilityAccountSchemaStrict = z.object({
+  kind: z.enum(["electricity","water","gas","internet","other"]),
+  provider: trimmed(120), accountNumber: z.string().trim().max(80).nullable().optional(),
+  currency: currencyCode, notes: z.string().trim().max(500).nullable().optional(),
+});
+export const createUtilityReadingSchemaStrict = z.object({
+  accountId: z.string().trim().min(1), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date"),
+  value: z.number().finite("Enter a valid number").min(0, "Reading cannot be negative"),
+  unit: z.string().trim().min(1, "Unit is required").max(24),
+  amountMinor: z.number().finite().int().min(0).nullable().optional(), notes: z.string().trim().max(500).nullable().optional(),
+});
+export const createContactSchemaStrict = z.object({
+  name: trimmed(120), kind: z.enum(["general","emergency","service","other"]).default("general"),
+  phone: z.string().trim().regex(/^[+0-9][0-9\s\-()]{5,30}$/, "Enter a valid phone number").nullable().optional(),
+  email: z.string().trim().email("Enter a valid email address").max(200).nullable().optional(),
+  role: z.string().trim().max(80).nullable().optional(), notes: z.string().trim().max(500).nullable().optional(),
+});
+export const createNotificationSchemaStrict = z.object({
+  title: z.string().trim().min(1).max(200), body: z.string().trim().max(1000).default(""),
+  category: z.enum(["bills","maintenance","inventory","documents","tasks","habits","travel","system"]).default("system"),
+  dedupeKey: z.string().trim().min(1).max(200), read: z.boolean().default(false),
+  targetModule: z.string().trim().max(40).nullable().optional(),
+});
+export const createVehicleSchemaStrict = z.object({
+  name: trimmed(120), make: z.string().trim().max(80).nullable().optional(), model: z.string().trim().max(80).nullable().optional(),
+  year: z.number().int().min(1900).max(2100).nullable().optional(), plate: z.string().trim().max(24).nullable().optional(),
+  insuranceExpiry: optionalDate, nextServiceDate: optionalDate, notes: z.string().trim().max(500).nullable().optional(),
+});
+export const createPetSchemaStrict = z.object({
+  name: trimmed(120), species: trimmed(60), breed: z.string().trim().max(80).nullable().optional(),
+  feedingSchedule: z.string().trim().max(200).nullable().optional(),
+  nextVetDate: optionalDate, vaccinationDate: optionalDate, notes: z.string().trim().max(500).nullable().optional(),
+});
+export const createPetCareSchemaStrict = z.object({
+  petId: z.string().trim().min(1), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date"),
+  kind: z.enum(["feeding","vet","vaccination","grooming","other"]), note: z.string().trim().min(1).max(500),
+});
+
 /* ---------- Finance & recurrence helpers (pure, integer-minor safe) ---------- */
 export function eligibleExpenses<T extends { type: string; deletedAt?: string | null; amountMinor: number; category: string }>(txs: T[]) {
   return txs.filter(t => !t.deletedAt && t.type === "expense");
@@ -502,6 +614,53 @@ export function memberBalances(expenses: SharedExpense[], settlements: Settlemen
   for (const s of settlements) { add(s.fromId, s.amountMinor); add(s.toId, -s.amountMinor); }
   return [...bal.entries()].map(([memberId, netMinor]) => ({ memberId, netMinor }));
 }
+/* ---------- v3 helpers: habits, accounts, subscriptions, utilities ---------- */
+function isoDay(d: Date) { const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,"0"), da=String(d.getDate()).padStart(2,"0"); return `${y}-${m}-${da}`; }
+function parseDay(s: string) { const d = new Date(s+"T00:00:00"); return Number.isNaN(d.getTime()) ? null : d; }
+export function habitStreak(habit: Pick<Habit,"schedule"|"targetPerWeek">, completions: Pick<HabitCompletion,"date">[], todayIso: string): number {
+  const days = [...new Set(completions.map(c=>c.date).filter(Boolean))].sort();
+  if (!days.length) return 0;
+  if (habit.schedule === "daily") {
+    const set = new Set(days); let streak = 0; const cur = parseDay(todayIso); if (!cur) return 0;
+    if (!set.has(todayIso)) cur.setDate(cur.getDate()-1); // today pending doesn't erase yesterday's streak
+    while (set.has(isoDay(cur))) { streak++; cur.setDate(cur.getDate()-1); }
+    return streak;
+  }
+  // weekly: count consecutive ISO weeks (Mon-start) with >= target completions, ending current or last week
+  const target = Math.max(1, habit.targetPerWeek ?? 1);
+  const weekKey = (s: string) => { const d=parseDay(s); if(!d) return null; const dow=(d.getDay()+6)%7; d.setDate(d.getDate()-dow); return isoDay(d); };
+  const counts = new Map<string,number>();
+  for (const s of days) { const k=weekKey(s); if(k) counts.set(k,(counts.get(k)??0)+1); }
+  const keyOf = (s:string)=>weekKey(s); let k = keyOf(todayIso); if(!k) return 0;
+  if ((counts.get(k)??0) < target) { const d=parseDay(k)!; d.setDate(d.getDate()-7); k=isoDay(d); }
+  let streak=0;
+  while ((counts.get(k)??0) >= target) { streak++; const d=parseDay(k)!; d.setDate(d.getDate()-7); k=isoDay(d); }
+  return streak;
+}
+export function accountBalanceMinor(account: Pick<Account,"openingMinor">, txs: Pick<Transaction,"type"|"amountMinor"|"deletedAt"|"date">[]) {
+  let bal = account.openingMinor || 0;
+  for (const t of txs) { if (t.deletedAt) continue; if (t.type==="income") bal+=t.amountMinor; else if (t.type==="expense") bal-=t.amountMinor; }
+  return bal; // transfers are inter-account moves without account linkage; excluded here, never double-counted
+}
+export function nextSubscriptionDate(sub: Pick<Subscription,"billingCycle"|"nextRenewalDate">): string | null {
+  if (!sub.nextRenewalDate) return null;
+  const rule = sub.billingCycle==="custom" ? "monthly" : sub.billingCycle;
+  return nextOccurrence(sub.nextRenewalDate, rule);
+}
+export function utilityUsage(readings: Pick<UtilityReading,"date"|"value">[]) {
+  const valid = readings.filter(r=>Number.isFinite(r.value)).sort((a,b)=>a.date.localeCompare(b.date));
+  if (valid.length < 2) return { previous: valid[0] ?? null, latest: valid[valid.length-1] ?? null, delta: null as number | null };
+  const latest = valid[valid.length-1], previous = valid[valid.length-2];
+  return { previous, latest, delta: Math.round((latest.value-previous.value)*1000)/1000 };
+}
+export function isDueSoon(dateIso: string | null | undefined, withinDays: number, todayIso: string) {
+  if (!dateIso) return false; const a=parseDay(dateIso), b=parseDay(todayIso); if(!a||!b) return false;
+  const diff = Math.round((a.getTime()-b.getTime())/86400000); return diff >= 0 && diff <= withinDays;
+}
+export function isOverdueDate(dateIso: string | null | undefined, todayIso: string) {
+  if (!dateIso) return false; return dateIso < todayIso;
+}
+
 export function parseMoneyToMinor(input: string): number | null {
   if (String(input).trim().startsWith("-")) return null;
   const n = parseFloat(String(input).replace(/[^0-9.]/g, ""));

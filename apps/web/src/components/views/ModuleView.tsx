@@ -16,6 +16,7 @@ import { Plus, Trash2, CheckCircle2, Circle, Search, ChevronRight, TrendingUp, P
 import { Input, TextArea } from "@heroui/react";
 import { MODULE_MAP } from "@/lib/modules";
 import { InventoryModule, MealsModule, MaintenanceModule, DocumentsModule, SharingModule, ReportsModule } from "./NewModules";
+import { HabitsModule, AccountsModule, SubscriptionsModule, UtilitiesModule, ContactsModule, NotificationsModule, VehiclesModule, PetsModule } from "./NewModules2";
 
 export function ModuleView({ module }: { module: ModuleId }) {
   const { setActiveView } = useAppStore();
@@ -50,6 +51,14 @@ export function ModuleView({ module }: { module: ModuleId }) {
       {module === "documents" && <DocumentsModule />}
       {module === "sharing" && <SharingModule />}
       {module === "reports" && <ReportsModule />}
+      {module === "habits" && <HabitsModule />}
+      {module === "accounts" && <AccountsModule />}
+      {module === "subscriptions" && <SubscriptionsModule />}
+      {module === "utilities" && <UtilitiesModule />}
+      {module === "contacts" && <ContactsModule />}
+      {module === "notifications" && <NotificationsModule />}
+      {module === "vehicles" && <VehiclesModule />}
+      {module === "pets" && <PetsModule />}
       {module === "activity" && <ActivityModule />}
       {module === "calendar" && <div className="card p-6 text-sm text-[var(--muted)]">Calendar is available from the top navigation. <button className="underline" onClick={() => setActiveView("calendar")}>Go to calendar</button></div>}
       {module === "none" && <div className="card p-8 text-center"><p className="text-[var(--muted)]">No custom tab selected.</p><p className="text-sm text-[var(--muted)] mt-2">Right-click or long-press the custom tab in the navigation to pick one.</p></div>}

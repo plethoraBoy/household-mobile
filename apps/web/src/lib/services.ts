@@ -9,8 +9,12 @@ import {
   type UserPreferences, type Member, type Household,
   createEventSchemaStrict, createChoreSchemaStrict, createShoppingItemSchemaStrict, createTransactionSchemaStrict, createBillSchemaStrict, createNoteSchema,
   createInventorySchemaStrict, createMealPlanSchemaStrict, createMaintenanceSchemaStrict,
-  monthlyTotals, spendByCategory, memberBalances, nextOccurrence, isLowStock,
-  type InventoryItem, type MealPlanEntry, type MaintenanceItem, type HouseholdDocument, type SharedExpense, type Settlement
+  monthlyTotals, spendByCategory, memberBalances, nextOccurrence, isLowStock, accountBalanceMinor, nextSubscriptionDate, utilityUsage, isDueSoon, isOverdueDate,
+  createHabitSchemaStrict, createHabitCompletionSchemaStrict, createAccountSchemaStrict, createSubscriptionSchemaStrict,
+  createUtilityAccountSchemaStrict, createUtilityReadingSchemaStrict, createContactSchemaStrict, createNotificationSchemaStrict,
+  createVehicleSchemaStrict, createPetSchemaStrict, createPetCareSchemaStrict,
+  type InventoryItem, type MealPlanEntry, type MaintenanceItem, type HouseholdDocument, type SharedExpense, type Settlement,
+  type Habit, type HabitCompletion, type Account, type Subscription, type UtilityAccount, type UtilityReading, type HouseholdContact, type AppNotification, type Vehicle, type Pet, type PetCareRecord
 } from "@household/shared";
 
 export { seedDemoDataInternal as seedDemoData };
@@ -685,12 +689,267 @@ export async function exportReportCsv(kind: string) {
   }
 }
 
+/* ---------- Habits (v3) ---------- */
+export async function listHabits(householdId = DEFAULT_HOUSEHOLD_ID) {
+  return (await db.habits.where("householdId").equals(householdId).toArray()).filter(h => !h.deletedAt).sort((a,b)=>a.name.localeCompare(b.name));
+}
+export async function createHabit(input: unknown, actorName = "You") {
+  const data = createHabitSchemaStrict.parse(input);
+  const row: Habit = { ...base(DEFAULT_HOUSEHOLD_ID), name: data.name, schedule: data.schedule ?? "daily", targetPerWeek: data.targetPerWeek ?? null, memberId: data.memberId ?? null, color: data.color ?? null, notes: data.notes ?? null };
+  await db.habits.put(row);
+  await enqueueSync({ householdId: row.householdId, entityType: "habit", entityId: row.id, operation: "create", payload: row, baseVersion: 0, operationVersion: 1 });
+  await log(row.householdId, { actorName, action: "created", entityType: "habit", entityId: row.id, entityLabel: row.name, summary: `Created habit "${row.name}"` });
+  return row;
+}
+export async function deleteHabit(id: string, actorName = "You") {
+  const existing = await db.habits.get(id); if (!existing) return;
+  await db.habits.put({ ...existing, deletedAt: nowIso(), updatedAt: nowIso(), version: existing.version + 1 });
+  await log(existing.householdId, { actorName, action: "deleted", entityType: "habit", entityId: id, entityLabel: existing.name, summary: `Deleted habit "${existing.name}"` });
+}
+export async function listHabitCompletions(householdId = DEFAULT_HOUSEHOLD_ID) {
+  return (await db.habitCompletions.where("householdId").equals(householdId).toArray()).filter(c => !c.deletedAt);
+}
+export async function toggleHabitCompletion(input: unknown, actorName = "You") {
+  const data = createHabitCompletionSchemaStrict.parse(input);
+  const habit = await db.habits.get(data.habitId);
+  if (!habit || habit.deletedAt) throw new Error("That habit no longer exists.");
+  const existing = (await db.habitCompletions.where("habitId").equals(data.habitId).toArray()).find(c => !c.deletedAt && c.date === data.date);
+  if (existing) {
+    await db.habitCompletions.put({ ...existing, deletedAt: nowIso(), updatedAt: nowIso(), version: existing.version + 1 });
+    await log(habit.householdId, { actorName, action: "updated", entityType: "habit_completion", entityId: existing.id, entityLabel: habit.name, summary: `Unmarked ${habit.name} on ${data.date}` });
+    return { done: false as const };
+  }
+  const row: HabitCompletion = { ...base(habit.householdId), habitId: data.habitId, date: data.date, memberId: data.memberId ?? null };
+  await db.habitCompletions.put(row);
+  await enqueueSync({ householdId: row.householdId, entityType: "habit_completion", entityId: row.id, operation: "create", payload: row, baseVersion: 0, operationVersion: 1 });
+  await log(habit.householdId, { actorName, action: "updated", entityType: "habit_completion", entityId: row.id, entityLabel: habit.name, summary: `Completed ${habit.name} on ${data.date}` });
+  return { done: true as const, completion: row };
+}
+
+/* ---------- Accounts & subscriptions (v3) ---------- */
+export async function listAccounts(householdId = DEFAULT_HOUSEHOLD_ID) {
+  return (await db.accounts.where("householdId").equals(householdId).toArray()).filter(a => !a.deletedAt).sort((a,b)=>a.name.localeCompare(b.name));
+}
+export async function createAccount(input: unknown, actorName = "You") {
+  const data = createAccountSchemaStrict.parse(input);
+  const row: Account = { ...base(DEFAULT_HOUSEHOLD_ID), name: data.name, type: data.type ?? "cash", openingMinor: data.openingMinor ?? 0, currency: data.currency, notes: data.notes ?? null };
+  await db.accounts.put(row);
+  await enqueueSync({ householdId: row.householdId, entityType: "account", entityId: row.id, operation: "create", payload: row, baseVersion: 0, operationVersion: 1 });
+  await log(row.householdId, { actorName, action: "created", entityType: "account", entityId: row.id, entityLabel: row.name, summary: `Added account "${row.name}"` });
+  return row;
+}
+export async function deleteAccount(id: string, actorName = "You") {
+  const existing = await db.accounts.get(id); if (!existing) return;
+  await db.accounts.put({ ...existing, deletedAt: nowIso(), updatedAt: nowIso(), version: existing.version + 1 });
+  await log(existing.householdId, { actorName, action: "deleted", entityType: "account", entityId: id, entityLabel: existing.name, summary: `Deleted account "${existing.name}"` });
+}
+export async function getAccountBalance(account: Account, householdId = DEFAULT_HOUSEHOLD_ID) {
+  const txs = await db.transactions.where("householdId").equals(householdId).toArray();
+  return accountBalanceMinor(account, txs);
+}
+export async function listSubscriptions(householdId = DEFAULT_HOUSEHOLD_ID) {
+  return (await db.subscriptions.where("householdId").equals(householdId).toArray()).filter(s => !s.deletedAt).sort((a,b)=>(a.nextRenewalDate??"9999").localeCompare(b.nextRenewalDate??"9999"));
+}
+export async function createSubscription(input: unknown, actorName = "You") {
+  const data = createSubscriptionSchemaStrict.parse(input);
+  const row: Subscription = { ...base(DEFAULT_HOUSEHOLD_ID), name: data.name, provider: data.provider ?? null, amountMinor: data.amountMinor, currency: data.currency, billingCycle: data.billingCycle ?? "monthly", nextRenewalDate: data.nextRenewalDate ?? null, status: data.status ?? "active", category: data.category ?? null, notes: data.notes ?? null };
+  await db.subscriptions.put(row);
+  await enqueueSync({ householdId: row.householdId, entityType: "subscription", entityId: row.id, operation: "create", payload: row, baseVersion: 0, operationVersion: 1 });
+  await log(row.householdId, { actorName, action: "created", entityType: "subscription", entityId: row.id, entityLabel: row.name, summary: `Added subscription "${row.name}"` });
+  return row;
+}
+export async function setSubscriptionStatus(id: string, status: Subscription["status"], actorName = "You") {
+  const existing = await db.subscriptions.get(id); if (!existing || existing.deletedAt) throw new Error("Subscription not found.");
+  const next = { ...existing, status, updatedAt: nowIso(), version: existing.version + 1 };
+  await db.subscriptions.put(next);
+  await enqueueSync({ householdId: existing.householdId, entityType: "subscription", entityId: id, operation: "update", payload: next, baseVersion: existing.version, operationVersion: next.version });
+  await log(existing.householdId, { actorName, action: "updated", entityType: "subscription", entityId: id, entityLabel: existing.name, summary: `Subscription "${existing.name}" set to ${status}` });
+  return next;
+}
+export async function renewSubscription(id: string, actorName = "You") {
+  const existing = await db.subscriptions.get(id); if (!existing || existing.deletedAt) throw new Error("Subscription not found.");
+  const nextDate = nextSubscriptionDate(existing) ?? existing.nextRenewalDate;
+  const next = { ...existing, nextRenewalDate: nextDate, updatedAt: nowIso(), version: existing.version + 1 };
+  await db.subscriptions.put(next);
+  await enqueueSync({ householdId: existing.householdId, entityType: "subscription", entityId: id, operation: "update", payload: next, baseVersion: existing.version, operationVersion: next.version });
+  await log(existing.householdId, { actorName, action: "updated", entityType: "subscription", entityId: id, entityLabel: existing.name, summary: `Renewed "${existing.name}" — next ${nextDate ?? "not set"}` });
+  return next;
+}
+export async function deleteSubscription(id: string, actorName = "You") {
+  const existing = await db.subscriptions.get(id); if (!existing) return;
+  await db.subscriptions.put({ ...existing, deletedAt: nowIso(), updatedAt: nowIso(), version: existing.version + 1 });
+  await log(existing.householdId, { actorName, action: "deleted", entityType: "subscription", entityId: id, entityLabel: existing.name, summary: `Deleted subscription "${existing.name}"` });
+}
+
+/* ---------- Utilities (v3, manual readings only) ---------- */
+export async function listUtilityAccounts(householdId = DEFAULT_HOUSEHOLD_ID) {
+  return (await db.utilityAccounts.where("householdId").equals(householdId).toArray()).filter(a => !a.deletedAt).sort((a,b)=>a.provider.localeCompare(b.provider));
+}
+export async function createUtilityAccount(input: unknown, actorName = "You") {
+  const data = createUtilityAccountSchemaStrict.parse(input);
+  const row: UtilityAccount = { ...base(DEFAULT_HOUSEHOLD_ID), kind: data.kind, provider: data.provider, accountNumber: data.accountNumber ?? null, currency: data.currency, notes: data.notes ?? null };
+  await db.utilityAccounts.put(row);
+  await enqueueSync({ householdId: row.householdId, entityType: "utility_account", entityId: row.id, operation: "create", payload: row, baseVersion: 0, operationVersion: 1 });
+  await log(row.householdId, { actorName, action: "created", entityType: "utility_account", entityId: row.id, entityLabel: row.provider, summary: `Added ${row.kind} account with ${row.provider}` });
+  return row;
+}
+export async function listUtilityReadings(accountId?: string, householdId = DEFAULT_HOUSEHOLD_ID) {
+  const rows = accountId ? await db.utilityReadings.where("accountId").equals(accountId).toArray() : await db.utilityReadings.where("householdId").equals(householdId).toArray();
+  return rows.filter(r => !r.deletedAt).sort((a,b)=>b.date.localeCompare(a.date));
+}
+export async function addUtilityReading(input: unknown, actorName = "You") {
+  const data = createUtilityReadingSchemaStrict.parse(input);
+  const acct = await db.utilityAccounts.get(data.accountId);
+  if (!acct || acct.deletedAt) throw new Error("That utility account no longer exists.");
+  const row: UtilityReading = { ...base(acct.householdId), accountId: data.accountId, date: data.date, value: data.value, unit: data.unit, amountMinor: data.amountMinor ?? null, notes: data.notes ?? null };
+  await db.utilityReadings.put(row);
+  await enqueueSync({ householdId: row.householdId, entityType: "utility_reading", entityId: row.id, operation: "create", payload: row, baseVersion: 0, operationVersion: 1 });
+  await log(row.householdId, { actorName, action: "created", entityType: "utility_reading", entityId: row.id, summary: `Recorded ${row.value} ${row.unit} reading on ${row.date}` });
+  return row;
+}
+export function getUtilityUsage(readings: UtilityReading[]) { return utilityUsage(readings); }
+
+/* ---------- Contacts (v3) ---------- */
+export async function listContacts(householdId = DEFAULT_HOUSEHOLD_ID) {
+  return (await db.contacts.where("householdId").equals(householdId).toArray()).filter(c => !c.deletedAt).sort((a,b)=>a.name.localeCompare(b.name));
+}
+export async function createContact(input: unknown, actorName = "You") {
+  const data = createContactSchemaStrict.parse(input);
+  const row: HouseholdContact = { ...base(DEFAULT_HOUSEHOLD_ID), name: data.name, kind: data.kind ?? "general", phone: data.phone ?? null, email: data.email ?? null, role: data.role ?? null, notes: data.notes ?? null };
+  await db.contacts.put(row);
+  await enqueueSync({ householdId: row.householdId, entityType: "contact", entityId: row.id, operation: "create", payload: row, baseVersion: 0, operationVersion: 1 });
+  await log(row.householdId, { actorName, action: "created", entityType: "contact", entityId: row.id, entityLabel: row.name, summary: `Added contact ${row.name}` });
+  return row;
+}
+export async function deleteContact(id: string, actorName = "You") {
+  const existing = await db.contacts.get(id); if (!existing) return;
+  await db.contacts.put({ ...existing, deletedAt: nowIso(), updatedAt: nowIso(), version: existing.version + 1 });
+  await log(existing.householdId, { actorName, action: "deleted", entityType: "contact", entityId: id, entityLabel: existing.name, summary: `Deleted contact "${existing.name}"` });
+}
+
+/* ---------- Notifications & automation (v3) ---------- */
+async function createNotificationRecord(input: { title: string; body: string; category: AppNotification["category"]; dedupeKey: string; targetModule?: string | null }) {
+  const data = createNotificationSchemaStrict.parse({ ...input, read: false });
+  const existing = (await db.notifications.where("dedupeKey").equals(data.dedupeKey).toArray()).find(n => !n.deletedAt);
+  if (existing) return existing;
+  const row: AppNotification = { ...base(DEFAULT_HOUSEHOLD_ID), title: data.title, body: data.body ?? "", category: data.category ?? "system", dedupeKey: data.dedupeKey, read: false, targetModule: data.targetModule ?? null };
+  await db.notifications.put(row);
+  return row;
+}
+export async function listNotifications(householdId = DEFAULT_HOUSEHOLD_ID) {
+  return (await db.notifications.where("householdId").equals(householdId).toArray()).filter(n => !n.deletedAt).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+}
+export async function markNotificationRead(id: string) {
+  const existing = await db.notifications.get(id); if (!existing || existing.read) return existing;
+  const next = { ...existing, read: true, updatedAt: nowIso(), version: existing.version + 1 };
+  await db.notifications.put(next); return next;
+}
+export async function markAllNotificationsRead() {
+  const unread = (await db.notifications.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray()).filter(n => !n.deletedAt && !n.read);
+  await db.notifications.bulkPut(unread.map(n => ({ ...n, read: true, updatedAt: nowIso(), version: n.version + 1 })));
+  return unread.length;
+}
+export async function deleteNotification(id: string) {
+  const existing = await db.notifications.get(id); if (!existing) return;
+  await db.notifications.put({ ...existing, deletedAt: nowIso(), updatedAt: nowIso(), version: existing.version + 1 });
+}
+/** Idempotent automation: creates in-app notifications only (never claims OS delivery). Safe to re-run. */
+export async function runAutomationSweep() {
+  const hid = DEFAULT_HOUSEHOLD_ID;
+  const today = new Date().toISOString().slice(0,10);
+  const created: string[] = [];
+  const bills = await db.bills.where("householdId").equals(hid).toArray();
+  for (const b of bills.filter(x=>!x.deletedAt && x.status!=="paid")) {
+    if (isOverdueDate(b.dueDate, today)) { const n = await createNotificationRecord({ title: `Overdue bill: ${b.name}`, body: `${b.name} was due on ${b.dueDate}.`, category: "bills", dedupeKey: `bill-overdue:${b.id}:${b.dueDate}`, targetModule: "bills" }); if (n) created.push(n.dedupeKey); }
+    else if (isDueSoon(b.dueDate, 7, today)) { await createNotificationRecord({ title: `Bill due soon: ${b.name}`, body: `${b.name} is due on ${b.dueDate}.`, category: "bills", dedupeKey: `bill-soon:${b.id}:${b.dueDate}`, targetModule: "bills" }); }
+  }
+  const inv = await db.inventory.where("householdId").equals(hid).toArray();
+  for (const i of inv.filter(x=>!x.deletedAt)) {
+    if (isLowStock(i.quantity, i.minStock)) await createNotificationRecord({ title: `Low stock: ${i.name}`, body: `Only ${i.quantity} ${i.unit} left (alert below ${i.minStock}).`, category: "inventory", dedupeKey: `stock-low:${i.id}:${i.quantity}`, targetModule: "inventory" });
+    if (i.expiryDate && isDueSoon(i.expiryDate, 7, today)) await createNotificationRecord({ title: `Expiring soon: ${i.name}`, body: `Expires on ${i.expiryDate}.`, category: "inventory", dedupeKey: `stock-expiry:${i.id}:${i.expiryDate}`, targetModule: "inventory" });
+  }
+  const docs = await db.documents.where("householdId").equals(hid).toArray();
+  for (const d of docs.filter(x=>!x.deletedAt)) if (d.expiryDate && isDueSoon(d.expiryDate, 30, today)) await createNotificationRecord({ title: `Document expiring: ${d.name}`, body: `Expires on ${d.expiryDate}.`, category: "documents", dedupeKey: `doc-expiry:${d.id}:${d.expiryDate}`, targetModule: "documents" });
+  const maint = await db.maintenance.where("householdId").equals(hid).toArray();
+  for (const m of maint.filter(x=>!x.deletedAt)) if (m.nextServiceDate && isDueSoon(m.nextServiceDate, 14, today)) await createNotificationRecord({ title: `Service due: ${m.name}`, body: `Due around ${m.nextServiceDate}.`, category: "maintenance", dedupeKey: `maint-due:${m.id}:${m.nextServiceDate}`, targetModule: "maintenance" });
+  const subs = await db.subscriptions.where("householdId").equals(hid).toArray();
+  for (const s of subs.filter(x=>!x.deletedAt && x.status==="active")) if (s.nextRenewalDate && isDueSoon(s.nextRenewalDate, 7, today)) await createNotificationRecord({ title: `Subscription renews: ${s.name}`, body: `Renews on ${s.nextRenewalDate}.`, category: "bills", dedupeKey: `sub-renew:${s.id}:${s.nextRenewalDate}`, targetModule: "bills" });
+  const vehs = await db.vehicles.where("householdId").equals(hid).toArray();
+  for (const v of vehs.filter(x=>!x.deletedAt)) {
+    if (v.insuranceExpiry && isDueSoon(v.insuranceExpiry, 30, today)) await createNotificationRecord({ title: `Vehicle insurance expiring: ${v.name}`, body: `Expires on ${v.insuranceExpiry}.`, category: "maintenance", dedupeKey: `veh-ins:${v.id}:${v.insuranceExpiry}`, targetModule: "vehicles" });
+    if (v.nextServiceDate && isDueSoon(v.nextServiceDate, 14, today)) await createNotificationRecord({ title: `Vehicle service due: ${v.name}`, body: `Due around ${v.nextServiceDate}.`, category: "maintenance", dedupeKey: `veh-svc:${v.id}:${v.nextServiceDate}`, targetModule: "vehicles" });
+  }
+  const pets = await db.pets.where("householdId").equals(hid).toArray();
+  for (const p of pets.filter(x=>!x.deletedAt)) if (p.nextVetDate && isDueSoon(p.nextVetDate, 14, today)) await createNotificationRecord({ title: `Vet visit coming up: ${p.name}`, body: `Scheduled around ${p.nextVetDate}.`, category: "habits", dedupeKey: `pet-vet:${p.id}:${p.nextVetDate}`, targetModule: "pets" });
+  const ch = await db.chores.where("householdId").equals(hid).toArray();
+  for (const c of ch.filter(x=>!x.deletedAt && x.status!=="done" && x.dueDate)) if (isOverdueDate(c.dueDate, today)) await createNotificationRecord({ title: `Overdue chore: ${c.title}`, body: `Was due on ${c.dueDate}.`, category: "tasks", dedupeKey: `chore-overdue:${c.id}:${c.dueDate}`, targetModule: "chores" });
+  return { checked: true, createdCount: created.length };
+}
+
+/* ---------- Vehicles & pets (v3) ---------- */
+export async function listVehicles(householdId = DEFAULT_HOUSEHOLD_ID) {
+  return (await db.vehicles.where("householdId").equals(householdId).toArray()).filter(v => !v.deletedAt).sort((a,b)=>a.name.localeCompare(b.name));
+}
+export async function createVehicle(input: unknown, actorName = "You") {
+  const data = createVehicleSchemaStrict.parse(input);
+  const row: Vehicle = { ...base(DEFAULT_HOUSEHOLD_ID), name: data.name, make: data.make ?? null, model: data.model ?? null, year: data.year ?? null, plate: data.plate ?? null, insuranceExpiry: data.insuranceExpiry ?? null, nextServiceDate: data.nextServiceDate ?? null, serviceHistory: [], notes: data.notes ?? null };
+  await db.vehicles.put(row);
+  await enqueueSync({ householdId: row.householdId, entityType: "vehicle", entityId: row.id, operation: "create", payload: row, baseVersion: 0, operationVersion: 1 });
+  await log(row.householdId, { actorName, action: "created", entityType: "vehicle", entityId: row.id, entityLabel: row.name, summary: `Added vehicle ${row.name}` });
+  return row;
+}
+export async function recordVehicleService(id: string, note: string, actorName = "You") {
+  const existing = await db.vehicles.get(id); if (!existing || existing.deletedAt) throw new Error("Vehicle not found.");
+  if (!note.trim()) throw new Error("Enter a service note.");
+  const today = new Date().toISOString().slice(0,10);
+  const next = { ...existing, serviceHistory: [...(existing.serviceHistory??[]), { id: uid(), date: today, note: note.trim() }], updatedAt: nowIso(), version: existing.version + 1 };
+  await db.vehicles.put(next);
+  await enqueueSync({ householdId: existing.householdId, entityType: "vehicle", entityId: id, operation: "update", payload: next, baseVersion: existing.version, operationVersion: next.version });
+  await log(existing.householdId, { actorName, action: "updated", entityType: "vehicle", entityId: id, entityLabel: existing.name, summary: `Recorded service for "${existing.name}"` });
+  return next;
+}
+export async function deleteVehicle(id: string, actorName = "You") {
+  const existing = await db.vehicles.get(id); if (!existing) return;
+  await db.vehicles.put({ ...existing, deletedAt: nowIso(), updatedAt: nowIso(), version: existing.version + 1 });
+  await log(existing.householdId, { actorName, action: "deleted", entityType: "vehicle", entityId: id, entityLabel: existing.name, summary: `Deleted vehicle "${existing.name}"` });
+}
+export async function listPets(householdId = DEFAULT_HOUSEHOLD_ID) {
+  return (await db.pets.where("householdId").equals(householdId).toArray()).filter(p => !p.deletedAt).sort((a,b)=>a.name.localeCompare(b.name));
+}
+export async function createPet(input: unknown, actorName = "You") {
+  const data = createPetSchemaStrict.parse(input);
+  const row: Pet = { ...base(DEFAULT_HOUSEHOLD_ID), name: data.name, species: data.species, breed: data.breed ?? null, feedingSchedule: data.feedingSchedule ?? null, nextVetDate: data.nextVetDate ?? null, vaccinationDate: data.vaccinationDate ?? null, notes: data.notes ?? null };
+  await db.pets.put(row);
+  await enqueueSync({ householdId: row.householdId, entityType: "pet", entityId: row.id, operation: "create", payload: row, baseVersion: 0, operationVersion: 1 });
+  await log(row.householdId, { actorName, action: "created", entityType: "pet", entityId: row.id, entityLabel: row.name, summary: `Added pet ${row.name}` });
+  return row;
+}
+export async function addPetCareRecord(input: unknown, actorName = "You") {
+  const data = createPetCareSchemaStrict.parse(input);
+  const pet = await db.pets.get(data.petId); if (!pet || pet.deletedAt) throw new Error("That pet no longer exists.");
+  const row: PetCareRecord = { ...base(pet.householdId), petId: data.petId, date: data.date, kind: data.kind, note: data.note };
+  await db.petCare.put(row);
+  await enqueueSync({ householdId: row.householdId, entityType: "pet_care", entityId: row.id, operation: "create", payload: row, baseVersion: 0, operationVersion: 1 });
+  await log(row.householdId, { actorName, action: "created", entityType: "pet_care", entityId: row.id, entityLabel: pet.name, summary: `Recorded ${row.kind} care for ${pet.name}` });
+  return row;
+}
+export async function listPetCareRecords(petId?: string, householdId = DEFAULT_HOUSEHOLD_ID) {
+  const rows = petId ? await db.petCare.where("petId").equals(petId).toArray() : await db.petCare.where("householdId").equals(householdId).toArray();
+  return rows.filter(r=>!r.deletedAt).sort((a,b)=>b.date.localeCompare(a.date));
+}
+export async function deletePet(id: string, actorName = "You") {
+  const existing = await db.pets.get(id); if (!existing) return;
+  await db.pets.put({ ...existing, deletedAt: nowIso(), updatedAt: nowIso(), version: existing.version + 1 });
+  await log(existing.householdId, { actorName, action: "deleted", entityType: "pet", entityId: id, entityLabel: existing.name, summary: `Deleted pet "${existing.name}"` });
+}
+
+
+
 export async function listActivity(householdId = DEFAULT_HOUSEHOLD_ID, limit = 100) {
   const rows = await db.activity.where("householdId").equals(householdId).reverse().sortBy("createdAt");
   return rows.slice(0, limit);
 }
 
-// AI actions are logged as household activity; there is no usage quota or limit.
 export async function resetDemoData() {
   await db.delete();
   await db.open();

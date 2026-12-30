@@ -331,6 +331,16 @@ function SearchResults({ query }: { query: string }) {
   const trips = useLiveQuery(() => db.trips.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
   const packages = useLiveQuery(() => db.packages.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
   const inventory = useLiveQuery(() => db.inventory.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const habits = useLiveQuery(() => db.habits.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const accounts = useLiveQuery(() => db.accounts.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const subs = useLiveQuery(() => db.subscriptions.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const docs = useLiveQuery(() => db.documents.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const maint = useLiveQuery(() => db.maintenance.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const mealPlan = useLiveQuery(() => db.mealPlan.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const tickets = useLiveQuery(() => db.tickets.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const contacts = useLiveQuery(() => db.contacts.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const vehicles = useLiveQuery(() => db.vehicles.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const pets = useLiveQuery(() => db.pets.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
   const results: { label: string; title: string; sub: string; module: any }[] = [
     ...chores.filter(c=>!c.deletedAt && c.title.toLowerCase().includes(q)).map(c=>({label:"Chore", title:c.title, sub:c.status, module:"chores" as any})),
     ...shopping.filter(c=>!c.deletedAt && c.name.toLowerCase().includes(q)).map(c=>({label:"Shopping", title:c.name, sub:c.category, module:"shopping" as any})),
@@ -342,6 +352,18 @@ function SearchResults({ query }: { query: string }) {
     ...trips.filter(c=>!c.deletedAt && (c.name.toLowerCase().includes(q)||c.destination.toLowerCase().includes(q))).map(c=>({label:"Trip", title:c.name, sub:c.destination, module:"trips" as any})),
     ...packages.filter(c=>!c.deletedAt && c.name.toLowerCase().includes(q)).map(c=>({label:"Package", title:c.name, sub:c.status, module:"packages" as any})),
     ...inventory.filter(c=>!c.deletedAt && c.name.toLowerCase().includes(q)).map(c=>({label:"Inventory", title:c.name, sub:c.category, module:"inventory"})),
+    ...habits.filter(c=>!c.deletedAt && c.name.toLowerCase().includes(q)).map(c=>({label:"Habit", title:c.name, sub:c.schedule, module:"habits"})),
+    ...accounts.filter(c=>!c.deletedAt && c.name.toLowerCase().includes(q)).map(c=>({label:"Account", title:c.name, sub:c.type, module:"accounts"})),
+    ...subs.filter(c=>!c.deletedAt && c.name.toLowerCase().includes(q)).map(c=>({label:"Subscription", title:c.name, sub:c.status, module:"subscriptions"})),
+    ...docs.filter(c=>!c.deletedAt && c.name.toLowerCase().includes(q)).map(c=>({label:"Document", title:c.name, sub:c.category, module:"documents"})),
+    ...maint.filter(c=>!c.deletedAt && c.name.toLowerCase().includes(q)).map(c=>({label:"Asset", title:c.name, sub:c.category, module:"maintenance"})),
+    ...mealPlan.filter(c=>!c.deletedAt && c.title.toLowerCase().includes(q)).map(c=>({label:"Meal plan", title:c.title, sub:c.slot, module:"meals"})),
+    ...tickets.filter(c=>!c.deletedAt && c.title.toLowerCase().includes(q)).map(c=>({label:"Ticket", title:c.title, sub:c.type, module:"tickets"})),
+    ...contacts.filter(c=>!c.deletedAt && c.name.toLowerCase().includes(q)).map(c=>({label:"Contact", title:c.name, sub:c.kind, module:"contacts"})),
+    ...vehicles.filter(c=>!c.deletedAt && c.name.toLowerCase().includes(q)).map(c=>({label:"Vehicle", title:c.name, sub:c.plate ?? "Vehicle", module:"vehicles"})),
+    ...pets.filter(c=>!c.deletedAt && c.name.toLowerCase().includes(q)).map(c=>({label:"Pet", title:c.name, sub:c.species, module:"pets"})),
+    ...packages.filter(c=>!c.deletedAt && (c.trackingNumber??"").toLowerCase().includes(q)).map(c=>({label:"Package tracking", title:c.name, sub:c.trackingNumber??"", module:"packages"})),
+    ...recipes.filter(c=>!c.deletedAt && c.ingredients.some(i=>i.name.toLowerCase().includes(q))).map(c=>({label:"Recipe ingredient", title:c.title, sub:"Ingredient match", module:"recipes" as any})),
   ].slice(0, 12);
   return (
     <div className="card p-5" role="region" aria-label={`Search results for ${query}`}>

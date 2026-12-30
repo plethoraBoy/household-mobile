@@ -2,9 +2,9 @@
 import { create } from "zustand";
 import { defaultPreferences, type UserPreferences } from "@household/shared";
 
-export type ActiveView = "today" | "calendar" | "house" | "custom" | "board";
+export type ActiveView = "today" | "calendar" | "house" | "custom" | "board" | "more";
 export type CustomTab = UserPreferences["customNav"];
-export type ModuleId = "money" | "bills" | "budgets" | "plan" | "activity" | "calendar" | "chores" | "shopping" | "notes" | "recipes" | "trips" | "tickets" | "packages" | "inventory" | "meals" | "maintenance" | "documents" | "sharing" | "reports" | "none";
+export type ModuleId = "money" | "bills" | "budgets" | "plan" | "activity" | "calendar" | "chores" | "shopping" | "notes" | "recipes" | "trips" | "tickets" | "packages" | "inventory" | "meals" | "maintenance" | "documents" | "sharing" | "reports" | "habits" | "accounts" | "subscriptions" | "utilities" | "contacts" | "notifications" | "vehicles" | "pets" | "none";
 
 type ModalState =
   | { type: "none" }
@@ -20,6 +20,7 @@ type ModalState =
   | { type: "customTab" }
   | { type: "invite" }
   | { type: "backup" }
+  | { type: "search" }
   | { type: "aiAction"; draft?: any };
 
 interface AppState {

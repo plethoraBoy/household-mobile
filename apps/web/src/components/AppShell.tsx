@@ -15,8 +15,8 @@ import { ModuleView } from "@/components/views/ModuleView";
 import { Composer } from "@/components/Composer";
 import { ModalRoot } from "@/components/ModalRoot";
 import { OnboardingWizard } from "@/components/OnboardingWizard";
-import { Bell, CloudOff, Cloud, RefreshCw, Settings, Shield, Menu, X, House, CalendarDays, Sun, LayoutGrid } from "lucide-react";
-import { MODULE_MAP } from "@/lib/modules";
+import { Bell, CloudOff, Cloud, RefreshCw, Settings, Shield, Menu, X, House, CalendarDays, Sun, LayoutGrid, Search } from "lucide-react";
+import { MODULES, MODULE_MAP } from "@/lib/modules";
 import { cn } from "@/lib/utils";
 import type { Member, UserPreferences } from "@household/shared";
 
@@ -139,6 +139,7 @@ export function AppShell() {
     { id: "calendar", label: "Calendar" },
     { id: "house", label: "House" },
     { id: "custom", label: customLabel, onClick: onCustomTabActivate, onContextMenu: onCustomContext },
+    { id: "more", label: "More" },
   ];
 
   const currentMember = members?.find(m => m.isYou) || members?.[0];
@@ -183,6 +184,7 @@ export function AppShell() {
           </nav>
 
           <div className="flex items-center gap-2">
+            <button className="btn btn-ghost !px-2.5 !py-2" aria-label="Search" onClick={() => openModal({ type: "search" })}><Search size={18} /></button>
             <button
               className={cn("hidden sm:inline-flex items-center gap-2 px-3 py-2 rounded-full text-xs font-medium border border-[var(--line)] bg-white/60 hover:bg-white/80", !online && "text-amber-700")}
               onClick={handleSyncNow}
@@ -199,7 +201,7 @@ export function AppShell() {
             >
               <Shield size={18} />
             </button>
-            <button className="btn btn-ghost !px-2.5 !py-2 relative" aria-label="Notifications" onClick={() => openModule("activity")}>
+            <button className="btn btn-ghost !px-2.5 !py-2 relative" aria-label="Notifications" onClick={() => openModule("notifications")}>
               <Bell size={18} />
               {syncState.pending > 0 && <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#F0A07D]" />}
             </button>
@@ -236,6 +238,7 @@ export function AppShell() {
               {activeView === "calendar" && <CalendarView />}
               {activeView === "house" && <HouseView />}
               {activeView === "board" && <BoardView />}
+              {activeView === "more" && <MoreModulesView />}
               {activeView === "custom" && <ModuleView module={activeModule || (prefs.customNav as any)} />}
             </>
           )}
@@ -249,7 +252,7 @@ export function AppShell() {
           {prefs.customNav !== "calendar" && <LongPressNavButton label="Calendar" icon={<CalendarDays size={20} />} active={activeView === "calendar"} onActivate={() => setActiveView("calendar")} />}
           <LongPressNavButton label="House" icon={<House size={20} />} active={activeView === "house"} onActivate={() => setActiveView("house")} />
           {prefs.customNav === "none" ? (
-            <LongPressNavButton label="More" icon={<LayoutGrid size={20} />} active={activeView === "custom"} onActivate={() => openModal({ type: "customTab" })} onLongPress={() => openModal({ type: "customTab" })} />
+            <LongPressNavButton label="More" icon={<LayoutGrid size={20} />} active={activeView === "more"} onActivate={() => setActiveView("more")} onLongPress={() => openModal({ type: "customTab" })} />
           ) : (
             <LongPressNavButton label={customLabel} icon={customDef ? (() => { const I = customDef.icon; return <I size={20} />; })() : <LayoutGrid size={20} />} active={activeView === "custom" || (prefs.customNav === "calendar" && activeView === "calendar")} onActivate={onCustomTabActivate} onLongPress={() => openModal({ type: "customTab" })} />
           )}
@@ -257,6 +260,42 @@ export function AppShell() {
       </nav>
       <Composer />
       <ModalRoot />
+    </div>
+  );
+}
+
+function MoreModulesView() {
+  const { openModule } = useAppStore();
+  const groups: { title: string; ids: ModuleId[] }[] = [
+    { title: "Planning & daily life", ids: ["calendar","chores","shopping","notes","recipes","habits"] },
+    { title: "Money", ids: ["money","bills","budgets","plan","accounts","subscriptions","sharing","reports"] },
+    { title: "Home", ids: ["inventory","meals","maintenance","documents","utilities","contacts","vehicles","pets"] },
+    { title: "Travel & updates", ids: ["trips","tickets","packages","activity","notifications"] },
+  ];
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl sm:text-4xl font-semibold display-serif">All modules</h1>
+        <p className="mt-2 text-sm text-[var(--muted)] max-w-2xl">Everything in Household OS is free. Open any module, or set one as your custom tab by long-pressing it in the bottom navigation.</p>
+      </div>
+      {groups.map((g) => (
+        <section key={g.title} className="card p-5">
+          <h2 className="text-sm font-bold tracking-[0.14em] text-[var(--muted)] mb-4">{g.title.toUpperCase()}</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            {g.ids.map((id) => {
+              const m = MODULES.find((x) => x.id === id);
+              if (!m) return null;
+              const Icon = m.icon;
+              return (
+                <button key={id} onClick={() => openModule(id)} className="flex items-center gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 text-left hover:bg-[var(--surface-2)] transition-colors min-h-[56px]">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-2xl flex-none" style={{ backgroundColor: m.light.bg, color: m.light.fg }}><Icon size={20} /></span>
+                  <span className="font-medium text-sm">{m.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }

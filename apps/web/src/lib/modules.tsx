@@ -5,6 +5,7 @@ import {
   Activity, CalendarDays, ChefHat, CircleCheck, Minus, Package, PiggyBank,
   Plane, Receipt, ShoppingBasket, StickyNote, Ticket, TrendingUp, Wallet,
   Boxes, UtensilsCrossed, Wrench, FolderLock, Users, FileBarChart,
+  Flame, Landmark, RefreshCcw, Zap, Phone, Bell, Car, PawPrint,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ModuleId } from "@/store/useAppStore";
@@ -44,6 +45,14 @@ export const MODULES: readonly ModuleDef[] = [
   { id: "documents", label: "Documents", icon: FolderLock, light: { bg: "#ECFDF5", fg: "#065F46" }, dark: { bg: "#14342B", fg: "#A7F3D0" } },
   { id: "sharing",  label: "Sharing", icon: Users, light: { bg: "#FFEDD5", fg: "#9A3412" }, dark: { bg: "#4A2C14", fg: "#FED7AA" } },
   { id: "reports",  label: "Reports", icon: FileBarChart, light: { bg: "#F1F5F9", fg: "#334155" }, dark: { bg: "#2B3440", fg: "#E2E8F0" } },
+  { id: "habits", label: "Habits", icon: Flame, light: { bg: "#FFF7ED", fg: "#C2410C" }, dark: { bg: "#431407", fg: "#FED7AA" } },
+  { id: "accounts", label: "Accounts", icon: Landmark, light: { bg: "#ECFEFF", fg: "#0E7490" }, dark: { bg: "#083344", fg: "#A5F3FC" } },
+  { id: "subscriptions", label: "Subscriptions", icon: RefreshCcw, light: { bg: "#F5F3FF", fg: "#6D28D9" }, dark: { bg: "#2E1065", fg: "#DDD6FE" } },
+  { id: "utilities", label: "Utilities", icon: Zap, light: { bg: "#FEFCE8", fg: "#A16207" }, dark: { bg: "#422006", fg: "#FEF08A" } },
+  { id: "contacts", label: "Contacts", icon: Phone, light: { bg: "#EFF6FF", fg: "#1D4ED8" }, dark: { bg: "#172554", fg: "#BFDBFE" } },
+  { id: "notifications", label: "Notifications", icon: Bell, light: { bg: "#FFF1F2", fg: "#BE123C" }, dark: { bg: "#4C0519", fg: "#FECDD3" } },
+  { id: "vehicles", label: "Vehicles", icon: Car, light: { bg: "#F0FDF4", fg: "#15803D" }, dark: { bg: "#052E16", fg: "#BBF7D0" } },
+  { id: "pets", label: "Pets", icon: PawPrint, light: { bg: "#FFF7ED", fg: "#9A3412" }, dark: { bg: "#431407", fg: "#FDBA74" } },
   { id: "none",     label: "None",     icon: Minus,          light: { bg: "#ECEEF1", fg: "#526071" }, dark: { bg: "#39424E", fg: "#CBD3DE" } },
 ] as const;
 

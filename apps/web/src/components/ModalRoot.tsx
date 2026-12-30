@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, DEFAULT_HOUSEHOLD_ID, getMeta, setMeta, SESSION_KEY } from "@/lib/db";
 import { useAppStore, type ModuleId } from "@/store/useAppStore";
@@ -35,6 +35,7 @@ export function ModalRoot() {
               {modal.type === "customTab" && <CustomTabModal />}
               {modal.type === "recipe" && <RecipeModal />}
               {modal.type === "aiAction" && <AiActionModal />}
+              {modal.type === "search" && <SearchModal />}
               {modal.type === "invite" && <InviteModal />}
               {modal.type === "backup" && <BackupModal />}
             </Modal.Body>
@@ -336,3 +337,52 @@ function BackupModal() {
 }
 
 
+
+function SearchModal() {
+  const { closeModal, openModule } = useAppStore();
+  const [q, setQ] = useState("");
+  const notes = useLiveQuery(() => db.notes.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const chores = useLiveQuery(() => db.chores.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const shopping = useLiveQuery(() => db.shopping.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const bills = useLiveQuery(() => db.bills.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const txs = useLiveQuery(() => db.transactions.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const recipes = useLiveQuery(() => db.recipes.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const trips = useLiveQuery(() => db.trips.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const docs = useLiveQuery(() => db.documents.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const inventory = useLiveQuery(() => db.inventory.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const contacts = useLiveQuery(() => db.contacts.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const term = q.trim().toLowerCase();
+  const results = useMemo(() => {
+    if (!term) return [] as { kind: string; label: string; module: ModuleId }[];
+    const out: { kind: string; label: string; module: ModuleId }[] = [];
+    const push = (kind: string, label: string | undefined, module: ModuleId) => { if (label && label.toLowerCase().includes(term)) out.push({ kind, label, module }); };
+    notes.filter((n:any)=>!n.deletedAt).forEach((n:any)=>push("Note", n.title, "notes"));
+    chores.filter((n:any)=>!n.deletedAt).forEach((n:any)=>push("Chore", n.title, "chores"));
+    shopping.filter((n:any)=>!n.deletedAt).forEach((n:any)=>push("Shopping", n.name, "shopping"));
+    bills.filter((n:any)=>!n.deletedAt).forEach((n:any)=>push("Bill", n.name, "bills"));
+    txs.filter((n:any)=>!n.deletedAt).forEach((n:any)=>push("Transaction", n.description || n.category, "money"));
+    recipes.filter((n:any)=>!n.deletedAt).forEach((n:any)=>push("Recipe", n.title, "recipes"));
+    trips.filter((n:any)=>!n.deletedAt).forEach((n:any)=>push("Trip", n.name, "trips"));
+    docs.filter((n:any)=>!n.deletedAt).forEach((n:any)=>push("Document", n.name, "documents"));
+    inventory.filter((n:any)=>!n.deletedAt).forEach((n:any)=>push("Pantry", n.name, "inventory"));
+    contacts.filter((n:any)=>!n.deletedAt).forEach((n:any)=>push("Contact", n.name, "contacts"));
+    return out.slice(0, 20);
+  }, [term, notes, chores, shopping, bills, txs, recipes, trips, docs, inventory, contacts]);
+  return (
+    <div className="space-y-4">
+      <h2 className="text-2xl font-semibold pr-8 display-serif">Search household</h2>
+      <p className="text-sm text-[var(--muted)]">Find notes, chores, shopping, bills, transactions, recipes, trips, documents, pantry items and contacts.</p>
+      <Input variant="secondary" className="input" value={q} onChange={(e)=>setQ(e.target.value)} placeholder="Search for anything..." autoFocus aria-label="Global search" />
+      <div className="space-y-2 max-h-[50vh] overflow-auto">
+        {term && results.length === 0 && <p className="text-sm text-[var(--muted)] py-4">No matches found.</p>}
+        {!term && <p className="text-sm text-[var(--muted)] py-2">Type to search across your household.</p>}
+        {results.map((r, i) => (
+          <button key={i} className="w-full text-left p-3 rounded-2xl border border-[var(--line)] hover:bg-[var(--surface-2)] flex items-center justify-between gap-3" onClick={() => { openModule(r.module); closeModal(); }}>
+            <span className="min-w-0"><span className="block text-sm font-medium truncate">{r.label}</span><span className="block text-xs text-[var(--muted)]">{r.kind}</span></span>
+            <span className="text-xs text-[var(--muted)]">Open</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

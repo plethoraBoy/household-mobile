@@ -2,7 +2,8 @@ import Dexie, { type Table } from "dexie";
 import type {
   Household, Member, Event, Chore, ShoppingItem, Note, Recipe, Transaction, Bill, Budget,
   SavingsPlan, Trip, Ticket, Package, ActivityLog, SyncOp, UserPreferences,
-  InventoryItem, MealPlanEntry, MaintenanceItem, HouseholdDocument, SharedExpense, Settlement
+  InventoryItem, MealPlanEntry, MaintenanceItem, HouseholdDocument, SharedExpense, Settlement,
+  Habit, HabitCompletion, Account, Subscription, UtilityAccount, UtilityReading, HouseholdContact, AppNotification, Vehicle, Pet, PetCareRecord
 } from "@household/shared";
 
 export class HouseholdDB extends Dexie {
@@ -28,6 +29,17 @@ export class HouseholdDB extends Dexie {
   documents!: Table<HouseholdDocument, string>;
   sharedExpenses!: Table<SharedExpense, string>;
   settlements!: Table<Settlement, string>;
+  habits!: Table<Habit, string>;
+  habitCompletions!: Table<HabitCompletion, string>;
+  accounts!: Table<Account, string>;
+  subscriptions!: Table<Subscription, string>;
+  utilityAccounts!: Table<UtilityAccount, string>;
+  utilityReadings!: Table<UtilityReading, string>;
+  contacts!: Table<HouseholdContact, string>;
+  notifications!: Table<AppNotification, string>;
+  vehicles!: Table<Vehicle, string>;
+  pets!: Table<Pet, string>;
+  petCare!: Table<PetCareRecord, string>;
   meta!: Table<{ key: string; value: unknown }, string>;
 
   constructor() {
@@ -60,6 +72,21 @@ export class HouseholdDB extends Dexie {
       documents: "id, householdId, category, expiryDate, updatedAt",
       sharedExpenses: "id, householdId, date, paidById, updatedAt",
       settlements: "id, householdId, date, fromId, toId, updatedAt",
+    });
+
+    // v3: additive tables only — v1/v2 data is preserved untouched.
+    this.version(3).stores({
+      habits: "id, householdId, schedule, memberId, updatedAt",
+      habitCompletions: "id, householdId, habitId, date, updatedAt",
+      accounts: "id, householdId, type, updatedAt",
+      subscriptions: "id, householdId, status, nextRenewalDate, updatedAt",
+      utilityAccounts: "id, householdId, kind, updatedAt",
+      utilityReadings: "id, householdId, accountId, date, updatedAt",
+      contacts: "id, householdId, kind, name, updatedAt",
+      notifications: "id, householdId, category, read, dedupeKey, updatedAt",
+      vehicles: "id, householdId, insuranceExpiry, nextServiceDate, updatedAt",
+      pets: "id, householdId, nextVetDate, updatedAt",
+      petCare: "id, householdId, petId, date, updatedAt",
     });
   }
 }

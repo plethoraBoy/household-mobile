@@ -57,6 +57,17 @@ export async function exportBackup(passphrase: string) {
     documents: await db.documents.toArray(),
     sharedExpenses: await db.sharedExpenses.toArray(),
     settlements: await db.settlements.toArray(),
+    habits: await db.habits.toArray(),
+    habitCompletions: await db.habitCompletions.toArray(),
+    accounts: await db.accounts.toArray(),
+    subscriptions: await db.subscriptions.toArray(),
+    utilityAccounts: await db.utilityAccounts.toArray(),
+    utilityReadings: await db.utilityReadings.toArray(),
+    contacts: await db.contacts.toArray(),
+    notifications: await db.notifications.toArray(),
+    vehicles: await db.vehicles.toArray(),
+    pets: await db.pets.toArray(),
+    petCare: await db.petCare.toArray(),
     activity: await db.activity.toArray(),
     meta: await db.meta.toArray(),
   };
@@ -104,8 +115,8 @@ export async function importBackup(file: File, passphrase: string) {
   }
   const payload = JSON.parse(new TextDecoder().decode(plaintext));
   // Restore (replace local data). This is explicit user action.
-  await db.transaction("rw", [db.households, db.members, db.events, db.chores, db.shopping, db.notes, db.recipes, db.transactions, db.bills, db.budgets, db.savings, db.trips, db.tickets, db.packages, db.inventory, db.mealPlan, db.maintenance, db.documents, db.sharedExpenses, db.settlements, db.activity, db.meta, db.syncQueue], async () => {
-    await Promise.all([db.households.clear(), db.members.clear(), db.events.clear(), db.chores.clear(), db.shopping.clear(), db.notes.clear(), db.recipes.clear(), db.transactions.clear(), db.bills.clear(), db.budgets.clear(), db.savings.clear(), db.trips.clear(), db.tickets.clear(), db.packages.clear(), db.inventory.clear(), db.mealPlan.clear(), db.maintenance.clear(), db.documents.clear(), db.sharedExpenses.clear(), db.settlements.clear(), db.activity.clear(), db.meta.clear(), db.syncQueue.clear()]);
+  await db.transaction("rw", [db.households, db.members, db.events, db.chores, db.shopping, db.notes, db.recipes, db.transactions, db.bills, db.budgets, db.savings, db.trips, db.tickets, db.packages, db.inventory, db.mealPlan, db.maintenance, db.documents, db.sharedExpenses, db.settlements, db.habits, db.habitCompletions, db.accounts, db.subscriptions, db.utilityAccounts, db.utilityReadings, db.contacts, db.notifications, db.vehicles, db.pets, db.petCare, db.activity, db.meta, db.syncQueue], async () => {
+    await Promise.all([db.households.clear(), db.members.clear(), db.events.clear(), db.chores.clear(), db.shopping.clear(), db.notes.clear(), db.recipes.clear(), db.transactions.clear(), db.bills.clear(), db.budgets.clear(), db.savings.clear(), db.trips.clear(), db.tickets.clear(), db.packages.clear(), db.inventory.clear(), db.mealPlan.clear(), db.maintenance.clear(), db.documents.clear(), db.sharedExpenses.clear(), db.settlements.clear(), db.habits.clear(), db.habitCompletions.clear(), db.accounts.clear(), db.subscriptions.clear(), db.utilityAccounts.clear(), db.utilityReadings.clear(), db.contacts.clear(), db.notifications.clear(), db.vehicles.clear(), db.pets.clear(), db.petCare.clear(), db.activity.clear(), db.meta.clear(), db.syncQueue.clear()]);
     if (payload.households) await db.households.bulkPut(payload.households);
     if (payload.members) await db.members.bulkPut(payload.members);
     if (payload.events) await db.events.bulkPut(payload.events);
@@ -126,6 +137,17 @@ export async function importBackup(file: File, passphrase: string) {
     if (payload.documents) await db.documents.bulkPut(payload.documents);
     if (payload.sharedExpenses) await db.sharedExpenses.bulkPut(payload.sharedExpenses);
     if (payload.settlements) await db.settlements.bulkPut(payload.settlements);
+    if (payload.habits) await db.habits.bulkPut(payload.habits);
+    if (payload.habitCompletions) await db.habitCompletions.bulkPut(payload.habitCompletions);
+    if (payload.accounts) await db.accounts.bulkPut(payload.accounts);
+    if (payload.subscriptions) await db.subscriptions.bulkPut(payload.subscriptions);
+    if (payload.utilityAccounts) await db.utilityAccounts.bulkPut(payload.utilityAccounts);
+    if (payload.utilityReadings) await db.utilityReadings.bulkPut(payload.utilityReadings);
+    if (payload.contacts) await db.contacts.bulkPut(payload.contacts);
+    if (payload.notifications) await db.notifications.bulkPut(payload.notifications);
+    if (payload.vehicles) await db.vehicles.bulkPut(payload.vehicles);
+    if (payload.pets) await db.pets.bulkPut(payload.pets);
+    if (payload.petCare) await db.petCare.bulkPut(payload.petCare);
     if (payload.activity) await db.activity.bulkPut(payload.activity);
     if (payload.meta) await db.meta.bulkPut(payload.meta);
   });
