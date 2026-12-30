@@ -292,3 +292,69 @@ button { -webkit-tap-highlight-color: transparent; }
     transition-duration: 0.01ms;
   }
 }
+
+
+/* Responsive layout hardening: keep nested content inside the viewport. */
+:where(main, section, article, aside, header, footer, form, fieldset) {
+  min-width: 0;
+}
+:where(.card, [class*="rounded-2xl"], [class*="rounded-3xl"]) {
+  min-width: 0;
+}
+:where(img, video, canvas, svg) {
+  max-width: 100%;
+}
+:where(pre, code) {
+  overflow-wrap: anywhere;
+}
+:where(table) {
+  max-width: 100%;
+}
+:where(input, select, textarea) {
+  min-width: 0;
+}
+:where(button, a, input, select, textarea) {
+  touch-action: manipulation;
+}
+:where(button, [role="button"], a) {
+  -webkit-tap-highlight-color: transparent;
+}
+:where(button):focus-visible, :where(a):focus-visible,
+:where(input, select, textarea):focus-visible {
+  outline-offset: 3px;
+}
+
+/* Avoid common grid/flex overflow from long household names and values. */
+:where([class*="grid"]) > *,
+:where([class*="flex"]) > * {
+  min-width: 0;
+}
+:where(h1, h2, h3, p, span, label) {
+  overflow-wrap: break-word;
+}
+
+/* Small phones: tighter page gutters, full-width forms and readable controls. */
+@media (max-width: 480px) {
+  body { font-size: 14px; }
+  .app-outlet { margin-top: 1rem; }
+  .card { border-radius: 15px; }
+  .input, .textarea, input, select, textarea {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .btn { min-height: 44px; }
+  :where(.card) :where(.grid) { min-width: 0; }
+  :where(.card) { padding-inline: clamp(0.85rem, 4vw, 1.1rem); }
+}
+
+/* Tablets and narrow desktop windows: prevent dense dashboard columns. */
+@media (min-width: 481px) and (max-width: 900px) {
+  :where([class*="grid-cols-4"], [class*="grid-cols-5"], [class*="grid-cols-6"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Respect dynamic mobile browser chrome and device cut-outs. */
+@supports (height: 100svh) {
+  body { min-height: 100svh; }
+}
