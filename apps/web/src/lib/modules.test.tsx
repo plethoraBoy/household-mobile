@@ -10,11 +10,13 @@ const EXPECTED: [string, string][] = [
   ["trips", "Trips"], ["tickets", "Tickets"], ["packages", "Packages"], ["none", "None"],
   ["inventory", "Pantry"], ["meals", "Meal Plan"],
   ["maintenance", "Home Upkeep"], ["documents", "Documents"], ["sharing", "Sharing"], ["reports", "Reports"],
+  ["habits", "Habits"], ["accounts", "Accounts"], ["subscriptions", "Subscriptions"], ["utilities", "Utilities"],
+  ["contacts", "Contacts"], ["notifications", "Notifications"], ["vehicles", "Vehicles"], ["pets", "Pets"],
 ];
 
 describe("module registry", () => {
   it("contains all modules plus none, each with a label and icon", () => {
-    expect(MODULES).toHaveLength(20);
+    expect(MODULES).toHaveLength(28);
     for (const [id, label] of EXPECTED) {
       const def = MODULE_MAP[id as keyof typeof MODULE_MAP];
       expect(def, id).toBeDefined();
