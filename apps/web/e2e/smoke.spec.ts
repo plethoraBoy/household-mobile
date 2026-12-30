@@ -160,3 +160,12 @@ test("no horizontal overflow across common mobile, tablet and desktop widths aft
     expect(dimensions.body, `body overflow at ${width}px: ${JSON.stringify(dimensions)}`).toBeLessThanOrEqual(width);
   }
 });
+
+test("provides a keyboard skip link to the main application content", async ({ page }) => {
+  await page.goto("/");
+  const skipLink = page.getByRole("link", { name: "Skip to main content" });
+  await expect(skipLink).toHaveAttribute("href", "#main-content");
+  await skipLink.focus();
+  await expect(skipLink).toBeFocused();
+  await expect(page.locator("#main-content")).toHaveAttribute("tabindex", "-1");
+});

@@ -152,6 +152,7 @@ export function AppShell() {
 
   return (
     <div className="min-h-[100dvh] px-3 sm:px-5 md:px-8 pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] pt-[env(safe-area-inset-top,0px)]">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <div className="mx-auto max-w-[1380px]">
         {/* Top bar */}
         <header className="pt-5 md:pt-7 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
@@ -159,7 +160,7 @@ export function AppShell() {
             <div className="md:hidden flex items-center gap-2 text-sm font-medium"><span className="text-[var(--ink)]">{household?.name || "Maple Street"}</span></div>
             <div className="hidden md:flex items-center gap-2 text-sm muted">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/70 border border-[var(--line)] shadow-sm">
-                <span className="text-[13px]">??</span>
+                <House size={15} aria-hidden="true" />
               </span>
               <span className="font-medium text-[var(--ink)]">{household?.name || "Maple Street"}</span>
               <span className="text-[var(--muted)]">/</span>
@@ -231,7 +232,7 @@ export function AppShell() {
         </div>
 
         {/* Main content */}
-        <main className="app-outlet mt-6 md:mt-8">
+        <main id="main-content" tabIndex={-1} className="app-outlet mt-6 md:mt-8">
           {!ready ? (
             <div className="card p-10 text-center text-[var(--muted)]">Loading your household...</div>
           ) : (

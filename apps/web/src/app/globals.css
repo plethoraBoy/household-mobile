@@ -385,3 +385,33 @@ body { overflow-x: hidden; }
 }
 @media (min-width: 641px) and (max-width: 900px) { .app-outlet { max-width: 100%; } }
 @supports (height: 100dvh) { .modal-viewport { max-height: 90dvh; } }
+
+
+/* Keyboard and switch-access users can bypass persistent application chrome. */
+.skip-link {
+  position: fixed;
+  z-index: 100;
+  top: max(0.75rem, var(--safe-top));
+  left: 0.75rem;
+  transform: translateY(calc(-100% - 1rem));
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.7rem 1rem;
+  background: var(--surface-elevated);
+  color: var(--ink);
+  box-shadow: var(--shadow-float);
+  font-weight: 700;
+}
+.skip-link:focus { transform: translateY(0); }
+#main-content { scroll-margin-top: 1.5rem; }
+#main-content:focus { outline: none; }
+
+@media (max-width: 360px) {
+  .app-outlet { margin-top: 0.65rem; }
+  .app-outlet :where(.btn) { padding-inline: 0.75rem; }
+  .app-outlet :where(.card) { border-radius: 13px; }
+}
+
+@media (hover: none) {
+  .btn:hover { transform: none; }
+}
