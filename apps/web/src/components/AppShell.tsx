@@ -250,7 +250,7 @@ export function AppShell() {
       <nav aria-label="Primary mobile" className="md:hidden fixed inset-x-0 z-40 flex items-center justify-between gap-3 px-4" style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}>
         <div className="glass rounded-[9999px] px-2 py-1.5 flex items-center gap-1 shadow-float max-w-[calc(100vw-5.5rem)] overflow-x-auto no-scrollbar flex-none">
           {((prefs.bottomNavItems && prefs.bottomNavItems.length ? prefs.bottomNavItems : ["today","calendar","house","custom","more"]) as string[])
-            .filter((id) => id !== "more")
+            .filter((id) => id !== "more" && !(id === "calendar" && prefs.customNav === "calendar"))
             .slice(0, 6)
             .map((id, idx) => {
             if (id === "today") return <LongPressNavButton key={`${id}-${idx}`} hideLabel label="Today" icon={<Sun size={20} />} active={activeView === "today"} onActivate={() => setActiveView("today")} />;
