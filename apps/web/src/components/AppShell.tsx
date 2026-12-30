@@ -153,7 +153,7 @@ export function AppShell() {
     <div className="min-h-[100dvh] px-3 sm:px-5 md:px-8 pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] pt-[env(safe-area-inset-top,0px)]">
       <div className="mx-auto max-w-[1380px]">
         {/* Top bar */}
-        <header className="pt-5 md:pt-7 flex items-center justify-between gap-4">
+        <header className="pt-5 md:pt-7 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
           <div className="flex items-center gap-3">
             <div className="md:hidden flex items-center gap-2 text-sm font-medium"><span className="text-[var(--ink)]">{household?.name || "Maple Street"}</span></div>
             <div className="hidden md:flex items-center gap-2 text-sm muted">
