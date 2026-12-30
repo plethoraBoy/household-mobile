@@ -291,7 +291,7 @@ export function TodayView() {
       </div>
 
       <div className="flex items-center gap-2 flex-wrap">
-        <label className="flex items-center gap-2 flex-1 min-w-[220px] max-w-md card px-3 py-2"><Search size={16} className="text-[var(--muted)] flex-none"/><input aria-label="Search household" className="bg-transparent outline-none flex-1 text-sm min-w-0" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search chores, bills, recipes, trips…"/>{search && <button aria-label="Clear search" onClick={()=>setSearch("")}><X size={15}/></button>}</label>
+        <label className="flex items-center gap-2 flex-1 min-w-0 w-full sm:min-w-[220px] max-w-md card px-3 py-2"><Search size={16} className="text-[var(--muted)] flex-none"/><input aria-label="Search household" className="bg-transparent outline-none flex-1 text-sm min-w-0" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search chores, bills, recipes, trips…"/>{search && <button aria-label="Clear search" onClick={()=>setSearch("")}><X size={15}/></button>}</label>
         <button className="btn btn-secondary btn-sm" onClick={()=>setCustomizing(v=>!v)} aria-expanded={customizing}><Settings2 size={15}/> Customize dashboard</button>
       </div>
       {search.trim() && <SearchResults query={search.trim()}/>}
