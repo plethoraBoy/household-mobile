@@ -135,13 +135,14 @@ export function AppShell() {
     openModal({ type: "customTab" });
   }
 
-  const navItems: { id: ActiveView; label: string; onClick?: () => void; onContextMenu?: (e:any)=>void; onLongPress?: boolean }[] = [
+  const navItems = ([
     { id: "today", label: "Today" },
     { id: "calendar", label: "Calendar" },
     { id: "house", label: "House" },
     { id: "custom", label: customLabel, onClick: onCustomTabActivate, onContextMenu: onCustomContext },
     { id: "more", label: "More" },
-  ].filter((item) => !(item.id === "calendar" && prefs.customNav === "calendar"));
+  ] as { id: ActiveView; label: string; onClick?: () => void; onContextMenu?: (e: any) => void; onLongPress?: boolean }[])
+    .filter((item) => !(item.id === "calendar" && prefs.customNav === "calendar"));
 
   const currentMember = members?.find(m => m.isYou) || members?.[0];
 
