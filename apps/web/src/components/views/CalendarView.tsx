@@ -121,7 +121,7 @@ export function CalendarView() {
             <p className="text-xs text-[var(--muted)]">Bills, chores, and small things around the days you’re viewing.</p>
           </div>
         </div>
-        <div className="grid gap-3" style={{gridTemplateColumns:`repeat(${days.length}, minmax(0,1fr))`}}>
+        <div className="overflow-x-auto no-scrollbar"><div className="grid gap-3 min-w-[620px]" style={{gridTemplateColumns:`repeat(${days.length}, minmax(0,1fr))`}}>
           {days.map(day => {
             const dChores = dayChores(day);
             const dBills = dayBills(day);
@@ -140,7 +140,7 @@ export function CalendarView() {
               </div>
             );
           })}
-        </div>
+        </div></div>
       </div>
 
       {/* Calendar grid */}
