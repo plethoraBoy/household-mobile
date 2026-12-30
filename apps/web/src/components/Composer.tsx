@@ -52,7 +52,7 @@ export function Composer() {
         {open && (
           <div role="dialog" aria-modal="true" aria-label="Household assistant" className="fixed inset-0 z-50">
             <button type="button" aria-label="Close assistant" className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
-            <div className="card absolute inset-x-3 shadow-float flex max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom,0px))] flex-col overflow-hidden rounded-[1.75rem]" style={{ bottom: "calc(5.25rem + env(safe-area-inset-bottom, 0px))" }}>
+            <div className="card absolute inset-x-3 shadow-float flex max-h-[calc(100dvh-6.25rem-env(safe-area-inset-bottom,0px))] flex-col overflow-hidden rounded-[1.75rem]" style={{ bottom: "calc(5.25rem + env(safe-area-inset-bottom, 0px))" }}>
               <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)]">
                 <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)]"><Sparkles size={14} /></span><div><p className="text-sm font-semibold">Household assistant</p><p className="text-[11px] text-[var(--muted)]">Local-first · actions save to your household</p></div></div>
                 <button type="button" className="btn btn-ghost btn-sm !px-2" onClick={() => setOpen(false)} aria-label="Close"><X size={18} /></button>
