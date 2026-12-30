@@ -248,7 +248,7 @@ export function AppShell() {
 
       {/* Floating mobile bottom navigation */}
       <nav aria-label="Primary mobile" className="md:hidden fixed inset-x-0 z-40 flex items-center justify-between gap-3 px-4" style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}>
-        <div className="glass rounded-[22px] px-2 py-1.5 flex items-center gap-1 shadow-float">
+        <div className="glass rounded-[9999px] px-2 py-1.5 flex items-center gap-1 shadow-float">
           {((prefs.bottomNavItems && prefs.bottomNavItems.length ? prefs.bottomNavItems : ["today","calendar","house","custom","more"]) as string[])
             .filter((id) => id !== "more")
             .slice(0, 6)
@@ -266,7 +266,7 @@ export function AppShell() {
             return <LongPressNavButton key={`${id}-${idx}`} hideLabel label={mod.label} icon={<Icon size={20} />} active={activeModule === id && activeView === "custom"} onActivate={() => openModule(id as ModuleId)} />;
           })}
         </div>
-        <div className="glass rounded-[22px] p-1.5 shadow-float flex-none">
+        <div className="glass rounded-[9999px] p-1.5 shadow-float flex-none">
           <LongPressNavButton hideLabel label="More" icon={<Menu size={20} />} active={activeView === "more"} onActivate={() => setActiveView("more")} />
         </div>
       </nav>
