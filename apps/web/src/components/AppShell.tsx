@@ -252,10 +252,11 @@ export function AppShell() {
           {prefs.customNav !== "calendar" && <LongPressNavButton label="Calendar" icon={<CalendarDays size={20} />} active={activeView === "calendar"} onActivate={() => setActiveView("calendar")} />}
           <LongPressNavButton label="House" icon={<House size={20} />} active={activeView === "house"} onActivate={() => setActiveView("house")} />
           {prefs.customNav === "none" ? (
-            <LongPressNavButton label="More" icon={<LayoutGrid size={20} />} active={activeView === "more"} onActivate={() => setActiveView("more")} onLongPress={() => openModal({ type: "customTab" })} />
+            <LongPressNavButton label="Custom" icon={<LayoutGrid size={20} />} active={false} onActivate={() => openModal({ type: "customTab" })} onLongPress={() => openModal({ type: "customTab" })} />
           ) : (
             <LongPressNavButton label={customLabel} icon={customDef ? (() => { const I = customDef.icon; return <I size={20} />; })() : <LayoutGrid size={20} />} active={activeView === "custom" || (prefs.customNav === "calendar" && activeView === "calendar")} onActivate={onCustomTabActivate} onLongPress={() => openModal({ type: "customTab" })} />
           )}
+          <LongPressNavButton label="More" icon={<Menu size={20} />} active={activeView === "more"} onActivate={() => setActiveView("more")} />
         </div>
       </nav>
       <Composer />
