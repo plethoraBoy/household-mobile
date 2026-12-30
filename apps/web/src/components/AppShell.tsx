@@ -40,7 +40,7 @@ function LongPressNavButton({ label, active, icon, onActivate, onLongPress, clas
       aria-label={onLongPress ? `${label}. Long press to change custom tab.` : label}
       aria-current={active ? "page" : undefined}
       title={onLongPress ? "Long-press to change custom tab" : label}
-      className={cn("flex min-h-[52px] flex-1 items-center justify-center rounded-full px-1 py-1.5 text-[11px] font-semibold transition-colors touch-none select-none", hideLabel ? "gap-0" : "flex-col gap-0.5", active ? "bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm" : "text-[var(--muted)] hover:bg-[var(--surface-2)]", className)}
+      className={cn("flex h-11 w-11 flex-none items-center justify-center rounded-full text-[11px] font-semibold transition-colors touch-none select-none", hideLabel ? "gap-0" : "flex-col gap-0.5 px-2 w-auto", active ? "bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm" : "text-[var(--muted)] hover:bg-[var(--surface-2)]", className)}
       onContextMenu={(e) => { e.preventDefault(); onLongPress?.(); }}
       onClick={() => { if (fired.current) { fired.current = false; return; } onActivate(); }}
       onPointerDown={(e) => { if (!onLongPress) return; fired.current = false; startPos.current = { x: e.clientX, y: e.clientY }; clear(); timer.current = setTimeout(() => { fired.current = true; onLongPress(); }, 500); }}
@@ -247,8 +247,8 @@ export function AppShell() {
       </div>
 
       {/* Floating mobile bottom navigation */}
-      <nav aria-label="Primary mobile" className="md:hidden fixed inset-x-3 z-40 flex items-center gap-2" style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}>
-        <div className="glass rounded-full p-1.5 flex gap-1 shadow-float flex-1 min-w-0">
+      <nav aria-label="Primary mobile" className="md:hidden fixed inset-x-0 z-40 flex items-center justify-between gap-3 px-4" style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}>
+        <div className="glass rounded-[22px] px-2 py-1.5 flex items-center gap-1 shadow-float">
           {((prefs.bottomNavItems && prefs.bottomNavItems.length ? prefs.bottomNavItems : ["today","calendar","house","custom","more"]) as string[])
             .filter((id) => id !== "more")
             .slice(0, 6)
@@ -266,8 +266,8 @@ export function AppShell() {
             return <LongPressNavButton key={`${id}-${idx}`} hideLabel label={mod.label} icon={<Icon size={20} />} active={activeModule === id && activeView === "custom"} onActivate={() => openModule(id as ModuleId)} />;
           })}
         </div>
-        <div className="glass rounded-full p-1.5 shadow-float flex-none">
-          <LongPressNavButton hideLabel label="More" icon={<Menu size={20} />} active={activeView === "more"} onActivate={() => setActiveView("more")} className="!flex-none !w-[52px]" />
+        <div className="glass rounded-[22px] p-1.5 shadow-float flex-none">
+          <LongPressNavButton hideLabel label="More" icon={<Menu size={20} />} active={activeView === "more"} onActivate={() => setActiveView("more")} />
         </div>
       </nav>
       <Composer />
