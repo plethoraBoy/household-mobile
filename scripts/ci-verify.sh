@@ -3,14 +3,14 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-echo "==> ESLint"
-pnpm --filter @household/web lint
+echo "==> Lint all pnpm workspaces"
+pnpm lint
 
-echo "==> TypeScript"
-pnpm --filter @household/web typecheck
+echo "==> Typecheck all pnpm workspaces"
+pnpm typecheck
 
-echo "==> Unit tests"
-pnpm --filter @household/web test
+echo "==> Unit tests for all pnpm workspaces"
+pnpm test
 
 if [[ "${CI:-}" != "true" ]]; then
   echo "==> Ensure Playwright Chromium is installed"
@@ -18,9 +18,9 @@ if [[ "${CI:-}" != "true" ]]; then
 fi
 
 echo "==> Playwright end-to-end tests"
-pnpm --filter @household/web test:e2e
+pnpm test:e2e
 
-echo "==> Production build"
-pnpm --filter @household/web build
+echo "==> Build all pnpm workspaces"
+pnpm build
 
-echo "All web quality gates passed."
+echo "All repository quality gates passed."
