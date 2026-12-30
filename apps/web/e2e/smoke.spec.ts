@@ -69,6 +69,13 @@ test("onboarding step 5 offers every free module and persists the pick", async (
   }
 });
 
+test("desktop navigation does not duplicate the Calendar custom tab", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await finishOnboarding(page, "Calendar");
+  const nav = page.getByRole("navigation", { name: "Primary" });
+  await expect(nav.getByRole("button", { name: /Calendar/ })).toHaveCount(1);
+});
+
 test("keeps the application within a narrow mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/");
