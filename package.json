@@ -12,12 +12,13 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "test:e2e": "pnpm --filter @household/web test:e2e",
-    "tauri": "pnpm --filter @household/web tauri",
-    "tauri:dev": "pnpm --filter @household/web tauri dev",
-    "tauri:build": "pnpm --filter @household/web tauri build",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
     "format": "pnpm -r format"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
     "typescript": "^5.6.3"
   }
 }

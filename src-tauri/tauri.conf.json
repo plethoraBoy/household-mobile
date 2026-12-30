@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "identifier": "com.maplestreet.householdos",
   "build": {
-    "beforeDevCommand": "pnpm --filter @household/web dev",
+    "beforeDevCommand": "pnpm --filter @household/web exec next dev --hostname 0.0.0.0 --port 3000",
     "devUrl": "http://localhost:3000",
     "beforeBuildCommand": "pnpm --filter @household/web build",
     "frontendDist": "../apps/web/out"
@@ -27,6 +27,12 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "icon": []
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
   }
 }
