@@ -141,7 +141,7 @@ export function AppShell() {
     { id: "house", label: "House" },
     { id: "custom", label: customLabel, onClick: onCustomTabActivate, onContextMenu: onCustomContext },
     { id: "more", label: "More" },
-  ];
+  ].filter((item) => !(item.id === "calendar" && prefs.customNav === "calendar"));
 
   const currentMember = members?.find(m => m.isYou) || members?.[0];
 
