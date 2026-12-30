@@ -1,4 +1,4 @@
-Ôªø"use client";
+"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -21,13 +21,14 @@ import { cn } from "@/lib/utils";
 import type { Member, UserPreferences } from "@household/shared";
 
 
-function LongPressNavButton({ label, active, icon, onActivate, onLongPress, className }: {
+function LongPressNavButton({ label, active, icon, onActivate, onLongPress, className, hideLabel }: {
   label: string;
   active?: boolean;
   icon: React.ReactNode;
   onActivate: () => void;
   onLongPress?: () => void;
   className?: string;
+  hideLabel?: boolean;
 }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fired = useRef(false);
@@ -39,7 +40,7 @@ function LongPressNavButton({ label, active, icon, onActivate, onLongPress, clas
       aria-label={onLongPress ? `${label}. Long press to change custom tab.` : label}
       aria-current={active ? "page" : undefined}
       title={onLongPress ? "Long-press to change custom tab" : label}
-      className={cn("flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] font-semibold transition-colors touch-none select-none", active ? "bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm" : "text-[var(--muted)] hover:bg-[var(--surface-2)]", className)}
+      className={cn("flex min-h-[52px] flex-1 items-center justify-center rounded-full px-1 py-1.5 text-[11px] font-semibold transition-colors touch-none select-none", hideLabel ? "gap-0" : "flex-col gap-0.5", active ? "bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm" : "text-[var(--muted)] hover:bg-[var(--surface-2)]", className)}
       onContextMenu={(e) => { e.preventDefault(); onLongPress?.(); }}
       onClick={() => { if (fired.current) { fired.current = false; return; } onActivate(); }}
       onPointerDown={(e) => { if (!onLongPress) return; fired.current = false; startPos.current = { x: e.clientX, y: e.clientY }; clear(); timer.current = setTimeout(() => { fired.current = true; onLongPress(); }, 500); }}
@@ -49,7 +50,7 @@ function LongPressNavButton({ label, active, icon, onActivate, onLongPress, clas
       onPointerLeave={clear}
       onKeyDown={(e) => { if (onLongPress && (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) { e.preventDefault(); onLongPress(); } }}
     >
-      {icon}<span className="max-w-full truncate leading-tight">{label}</span>
+      {icon}{!hideLabel && <span className="max-w-full truncate leading-tight">{label}</span>}
     </button>
   );
 }
@@ -108,7 +109,7 @@ export function AppShell() {
 
   const customDef = MODULE_MAP[prefs.customNav as ModuleId];
   const customLabel = prefs.customNav === "none" ? "More" : customDef?.label || "Custom";
-  const syncLabel = !online ? "Offline ‚Äî saved locally" : syncState.pending > 0 ? `Local only ¬∑ ${syncState.pending} queued` : "Local only ¬∑ all saved on device";
+  const syncLabel = !online ? "Offline ó saved locally" : syncState.pending > 0 ? `Local only ∑ ${syncState.pending} queued` : "Local only ∑ all saved on device";
   const SyncIcon = !online ? CloudOff : Cloud;
 
   async function handleSyncNow() {
@@ -157,7 +158,7 @@ export function AppShell() {
             <div className="md:hidden flex items-center gap-2 text-sm font-medium"><span className="text-[var(--ink)]">{household?.name || "Maple Street"}</span></div>
             <div className="hidden md:flex items-center gap-2 text-sm muted">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/70 border border-[var(--line)] shadow-sm">
-                <span className="text-[13px]">üè°</span>
+                <span className="text-[13px]">??</span>
               </span>
               <span className="font-medium text-[var(--ink)]">{household?.name || "Maple Street"}</span>
               <span className="text-[var(--muted)]">/</span>
@@ -248,15 +249,15 @@ export function AppShell() {
       {/* Floating mobile bottom navigation */}
       <nav aria-label="Primary mobile" className="md:hidden fixed inset-x-3 z-40" style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}>
         <div className="glass rounded-full p-1.5 flex gap-1 shadow-float">
-          <LongPressNavButton label="Today" icon={<Sun size={20} />} active={activeView === "today"} onActivate={() => setActiveView("today")} />
-          {prefs.customNav !== "calendar" && <LongPressNavButton label="Calendar" icon={<CalendarDays size={20} />} active={activeView === "calendar"} onActivate={() => setActiveView("calendar")} />}
-          <LongPressNavButton label="House" icon={<House size={20} />} active={activeView === "house"} onActivate={() => setActiveView("house")} />
+          <LongPressNavButton hideLabel label="Today" icon={<Sun size={20} />} active={activeView === "today"} onActivate={() => setActiveView("today")} />
+          {prefs.customNav !== "calendar" && <LongPressNavButton hideLabel label="Calendar" icon={<CalendarDays size={20} />} active={activeView === "calendar"} onActivate={() => setActiveView("calendar")} />}
+          <LongPressNavButton hideLabel label="House" icon={<House size={20} />} active={activeView === "house"} onActivate={() => setActiveView("house")} />
           {prefs.customNav === "none" ? (
-            <LongPressNavButton label="Custom" icon={<LayoutGrid size={20} />} active={false} onActivate={() => openModal({ type: "customTab" })} onLongPress={() => openModal({ type: "customTab" })} />
+            <LongPressNavButton hideLabel label="Custom" icon={<LayoutGrid size={20} />} active={false} onActivate={() => openModal({ type: "customTab" })} onLongPress={() => openModal({ type: "customTab" })} />
           ) : (
-            <LongPressNavButton label={customLabel} icon={customDef ? (() => { const I = customDef.icon; return <I size={20} />; })() : <LayoutGrid size={20} />} active={activeView === "custom" || (prefs.customNav === "calendar" && activeView === "calendar")} onActivate={onCustomTabActivate} onLongPress={() => openModal({ type: "customTab" })} />
+            <LongPressNavButton hideLabel label={customLabel} icon={customDef ? (() => { const I = customDef.icon; return <I size={20} />; })() : <LayoutGrid size={20} />} active={activeView === "custom" || (prefs.customNav === "calendar" && activeView === "calendar")} onActivate={onCustomTabActivate} onLongPress={() => openModal({ type: "customTab" })} />
           )}
-          <LongPressNavButton label="More" icon={<Menu size={20} />} active={activeView === "more"} onActivate={() => setActiveView("more")} />
+          <LongPressNavButton hideLabel label="More" icon={<Menu size={20} />} active={activeView === "more"} onActivate={() => setActiveView("more")} />
         </div>
       </nav>
       <Composer />
