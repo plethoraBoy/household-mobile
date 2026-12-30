@@ -358,3 +358,30 @@ button { -webkit-tap-highlight-color: transparent; }
 @supports (height: 100svh) {
   body { min-height: 100svh; }
 }
+
+
+/* Cross-screen responsive refinements */
+html, body { max-width: 100%; }
+body { overflow-x: hidden; }
+.app-outlet { min-width: 0; width: 100%; }
+.app-outlet > * { min-width: 0; }
+.card { overflow-wrap: anywhere; }
+.card :where(input, select, textarea) { min-width: 0; max-width: 100%; }
+.card :where(button) { max-width: 100%; }
+:where(.app-outlet) :where(.flex, .grid) { min-width: 0; }
+@media (max-width: 640px) {
+  .app-outlet { margin-top: 1rem; }
+  .app-outlet .card { padding-top: clamp(0.85rem, 3.5vw, 1.25rem); padding-bottom: clamp(0.85rem, 3.5vw, 1.25rem); }
+  .app-outlet :where(h1) { font-size: clamp(1.8rem, 8vw, 2.5rem); line-height: 1.08; }
+  .app-outlet :where(h2) { overflow-wrap: anywhere; }
+  .app-outlet :where(.grid) { gap: clamp(0.55rem, 2.5vw, 0.9rem); }
+  .app-outlet :where(table) { display: block; overflow-x: auto; }
+  .app-outlet :where(.btn) { max-width: 100%; }
+}
+@media (max-width: 380px) {
+  .app-outlet { margin-top: 0.75rem; }
+  .app-outlet .card { border-radius: 14px; }
+  .app-outlet :where(.grid.grid-cols-2) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 641px) and (max-width: 900px) { .app-outlet { max-width: 100%; } }
+@supports (height: 100dvh) { .modal-viewport { max-height: 90dvh; } }
