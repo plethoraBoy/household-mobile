@@ -179,7 +179,7 @@ export function SubscriptionsModule() {
           {live.length===0 && <Empty title="No subscriptions tracked" hint="Track renewals here — renewing advances the next date by its billing cycle." />}
           {live.map(s => (
             <div key={s.id} className="py-3 flex flex-wrap items-center gap-2">
-              <div className="flex-1 min-w-[140px]"><p className="text-[15px] font-medium truncate">{s.name} <span className="badge ml-1">{s.status}</span></p><p className="text-sm text-[var(--muted)]">{formatMoneyMinor(s.amountMinor, s.currency)} · {s.billingCycle}{s.nextRenewalDate ? ` · next ${s.nextRenewalDate}` : " · no renewal date set"}</p></div>
+              <div className="flex-1 min-w-0 sm:min-w-[140px]"><p className="text-[15px] font-medium truncate">{s.name} <span className="badge ml-1">{s.status}</span></p><p className="text-sm text-[var(--muted)]">{formatMoneyMinor(s.amountMinor, s.currency)} · {s.billingCycle}{s.nextRenewalDate ? ` · next ${s.nextRenewalDate}` : " · no renewal date set"}</p></div>
               <button className="btn btn-secondary btn-sm" aria-label={`Renew ${s.name}`} onClick={async()=>{ const n = await renewSubscription(s.id); setNotice(`${s.name} renewed — next renewal ${n.nextRenewalDate ?? "not set"}.`); }}>Renew</button>
               {s.status==="active" && <button className="btn btn-ghost btn-sm" aria-label={`Pause ${s.name}`} onClick={async()=>{ await setSubscriptionStatus(s.id, "paused"); setNotice(`${s.name} paused.`); }}>Pause</button>}
               {s.status!=="active" && <button className="btn btn-ghost btn-sm" aria-label={`Resume ${s.name}`} onClick={async()=>{ await setSubscriptionStatus(s.id, "active"); setNotice(`${s.name} active again.`); }}>Resume</button>}
@@ -373,7 +373,7 @@ export function VehiclesModule() {
           {live.map(v => (
             <div key={v.id} className="py-3">
               <div className="flex items-center gap-2 flex-wrap">
-                <p className="text-[15px] font-medium flex-1 min-w-[120px]">{v.name}{v.plate ? <span className="text-sm text-[var(--muted)] font-normal"> · {v.plate}</span> : null}</p>
+                <p className="text-[15px] font-medium flex-1 min-w-0 sm:min-w-[120px]">{v.name}{v.plate ? <span className="text-sm text-[var(--muted)] font-normal"> · {v.plate}</span> : null}</p>
                 <button className="btn btn-secondary btn-sm" aria-label={`Record service for ${v.name}`} onClick={async()=>{ const note = prompt(`Service note for ${v.name} (today will be recorded):`); if(!note?.trim()) return; await recordVehicleService(v.id, note); setNotice(`Service recorded for ${v.name}.`); }}>Record service</button>
                 <button className="btn btn-ghost btn-sm !px-2 text-[var(--muted)]" aria-label={`Delete ${v.name}`} onClick={async()=>{ if(confirm(`Remove vehicle "${v.name}"?`)) await deleteVehicle(v.id); }}><Trash2 size={15}/></button>
               </div>
@@ -421,7 +421,7 @@ export function PetsModule() {
             return (
               <div key={p.id} className="py-3">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <p className="text-[15px] font-medium flex-1 min-w-[120px]">{p.name} <span className="text-sm text-[var(--muted)] font-normal capitalize">· {p.species}</span></p>
+                  <p className="text-[15px] font-medium flex-1 min-w-0 sm:min-w-[120px]">{p.name} <span className="text-sm text-[var(--muted)] font-normal capitalize">· {p.species}</span></p>
                   <button className="btn btn-secondary btn-sm" aria-label={`Log care for ${p.name}`} onClick={async()=>{ const note = prompt(`Care note for ${p.name} (e.g. "Fed and walked"):`); if(!note?.trim()) return; await addPetCareRecord({ petId: p.id, date: todayStr(), kind: "feeding", note }); setNotice(`Care logged for ${p.name}.`); }}>Log care today</button>
                   <button className="btn btn-ghost btn-sm !px-2 text-[var(--muted)]" aria-label={`Delete ${p.name}`} onClick={async()=>{ if(confirm(`Remove pet "${p.name}"?`)) await deletePet(p.id); }}><Trash2 size={15}/></button>
                 </div>
