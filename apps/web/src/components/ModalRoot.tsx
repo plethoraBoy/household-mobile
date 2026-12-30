@@ -8,7 +8,7 @@ import { createEvent, updateEvent, deleteEvent, createChore, createShoppingItem,
 import { ModuleSelector, MODULES } from "@/lib/modules";
 import { exportBackup, importBackup } from "@/lib/backup";
 import { simulateSync } from "@/lib/sync";
-import { X } from "lucide-react";
+import { X, Search, ArrowRight } from "lucide-react";
 import { Input, TextArea, Modal } from "@heroui/react";
 import { cn } from "@/lib/utils";
 
@@ -428,16 +428,21 @@ function SearchModal() {
   }, [term, notes, chores, shopping, bills, txs, recipes, trips, docs, inventory, contacts]);
   return (
     <div className="space-y-4">
-      <h2 className="text-2xl font-semibold pr-8 display-serif">Search household</h2>
-      <p className="text-sm text-[var(--muted)]">Find notes, chores, shopping, bills, transactions, recipes, trips, documents, pantry items and contacts.</p>
-      <Input variant="secondary" className="input" value={q} onChange={(e)=>setQ(e.target.value)} placeholder="Search for anything..." autoFocus aria-label="Global search" />
-      <div className="space-y-2 max-h-[50vh] overflow-auto">
-        {term && results.length === 0 && <p className="text-sm text-[var(--muted)] py-4">No matches found.</p>}
-        {!term && <p className="text-sm text-[var(--muted)] py-2">Type to search across your household.</p>}
+      <div>
+        <h2 className="text-2xl font-semibold pr-8 display-serif">Search</h2>
+        <p className="text-sm text-[var(--muted)] mt-1">Find notes, chores, shopping, bills, transactions, recipes, trips, documents, pantry items and contacts.</p>
+      </div>
+      <div className="relative">
+        <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none" />
+        <Input variant="secondary" className="input !pl-10" value={q} onChange={(e)=>setQ(e.target.value)} placeholder="Search anything in your household..." autoFocus aria-label="Global search" />
+      </div>
+      <div className="space-y-2 max-h-[50vh] overflow-auto pr-1">
+        {term && results.length === 0 && <div className="py-8 text-center"><p className="font-medium">No matches found</p><p className="text-sm text-[var(--muted)] mt-1">Try a different name, category, or keyword.</p></div>}
+        {!term && <div className="py-6 text-center text-sm text-[var(--muted)]">Type to search across your household.</div>}
         {results.map((r, i) => (
-          <button key={i} className="w-full text-left p-3 rounded-2xl border border-[var(--line)] hover:bg-[var(--surface-2)] flex items-center justify-between gap-3" onClick={() => { openModule(r.module); closeModal(); }}>
-            <span className="min-w-0"><span className="block text-sm font-medium truncate">{r.label}</span><span className="block text-xs text-[var(--muted)]">{r.kind}</span></span>
-            <span className="text-xs text-[var(--muted)]">Open</span>
+          <button key={i} className="w-full text-left p-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--surface-2)] transition-colors flex items-center justify-between gap-3 min-h-[56px]" onClick={() => { openModule(r.module); closeModal(); }}>
+            <span className="min-w-0"><span className="block text-sm font-medium truncate">{r.label}</span><span className="block text-xs text-[var(--muted)] mt-0.5">{r.kind}</span></span>
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--muted)]">Open <ArrowRight size={14} /></span>
           </button>
         ))}
       </div>
