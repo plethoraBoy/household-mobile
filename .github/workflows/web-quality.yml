@@ -1,4 +1,4 @@
-name: Web quality
+name: Household CI
 
 on:
   push:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   web:
-    name: Web quality gates
+    name: Repository quality gates
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -36,7 +36,7 @@ jobs:
       - name: Install Chromium for Playwright
         run: pnpm --filter @household/web exec playwright install --with-deps chromium
 
-      - name: Run required quality gates
+      - name: Run all repository quality gates
         run: pnpm ci:verify
 
       - name: Upload Playwright failure context
