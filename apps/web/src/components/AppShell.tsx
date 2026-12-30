@@ -247,13 +247,15 @@ export function AppShell() {
       </div>
 
       {/* Floating mobile bottom navigation */}
-      <nav aria-label="Primary mobile" className="md:hidden fixed inset-x-3 z-40" style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}>
-        <div className="glass rounded-full p-1.5 flex gap-1 shadow-float">
-          {((prefs.bottomNavItems && prefs.bottomNavItems.length ? prefs.bottomNavItems : ["today","calendar","house","custom","more"]) as string[]).slice(0, 6).map((id, idx) => {
+      <nav aria-label="Primary mobile" className="md:hidden fixed inset-x-3 z-40 flex items-center gap-2" style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}>
+        <div className="glass rounded-full p-1.5 flex gap-1 shadow-float flex-1 min-w-0">
+          {((prefs.bottomNavItems && prefs.bottomNavItems.length ? prefs.bottomNavItems : ["today","calendar","house","custom","more"]) as string[])
+            .filter((id) => id !== "more")
+            .slice(0, 6)
+            .map((id, idx) => {
             if (id === "today") return <LongPressNavButton key={`${id}-${idx}`} hideLabel label="Today" icon={<Sun size={20} />} active={activeView === "today"} onActivate={() => setActiveView("today")} />;
             if (id === "calendar") return <LongPressNavButton key={`${id}-${idx}`} hideLabel label="Calendar" icon={<CalendarDays size={20} />} active={activeView === "calendar"} onActivate={() => setActiveView("calendar")} />;
             if (id === "house") return <LongPressNavButton key={`${id}-${idx}`} hideLabel label="House" icon={<House size={20} />} active={activeView === "house"} onActivate={() => setActiveView("house")} />;
-            if (id === "more") return <LongPressNavButton key={`${id}-${idx}`} hideLabel label="More" icon={<Menu size={20} />} active={activeView === "more"} onActivate={() => setActiveView("more")} />;
             if (id === "custom") {
               if (prefs.customNav === "none") return <LongPressNavButton key={`${id}-${idx}`} hideLabel label="Custom" icon={<LayoutGrid size={20} />} active={false} onActivate={() => openModal({ type: "customTab" })} onLongPress={() => openModal({ type: "customTab" })} />;
               return <LongPressNavButton key={`${id}-${idx}`} hideLabel label={customLabel} icon={customDef ? (() => { const I = customDef.icon; return <I size={20} />; })() : <LayoutGrid size={20} />} active={activeView === "custom" || (prefs.customNav === "calendar" && activeView === "calendar")} onActivate={onCustomTabActivate} onLongPress={() => openModal({ type: "customTab" })} />;
@@ -263,6 +265,9 @@ export function AppShell() {
             const Icon = mod.icon;
             return <LongPressNavButton key={`${id}-${idx}`} hideLabel label={mod.label} icon={<Icon size={20} />} active={activeModule === id && activeView === "custom"} onActivate={() => openModule(id as ModuleId)} />;
           })}
+        </div>
+        <div className="glass rounded-full p-1.5 shadow-float flex-none">
+          <LongPressNavButton hideLabel label="More" icon={<Menu size={20} />} active={activeView === "more"} onActivate={() => setActiveView("more")} className="!flex-none !w-[52px]" />
         </div>
       </nav>
       <Composer />
