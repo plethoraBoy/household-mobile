@@ -20,3 +20,8 @@ SQLite.db
 *.db
 *.db-shm
 *.db-wal
+# Release signing key and built APKs — never commit (back up the keystore + password!)
+*.keystore
+*.jks
+/*.apk
+HouseholdOS-*.apk
