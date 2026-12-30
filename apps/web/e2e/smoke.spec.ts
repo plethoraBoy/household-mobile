@@ -138,9 +138,18 @@ test.describe("mobile assistant composer", () => {
   });
 });
 
-test("no horizontal overflow at 320px after onboarding", async ({ page }) => {
+test("no horizontal overflow across common mobile, tablet and desktop widths after onboarding", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await finishOnboarding(page);
-  const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-  expect(horizontalOverflow).toBe(false);
+  for (const width of [320, 360, 375, 390, 430, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(100);
+    const dimensions = await page.evaluate(() => ({
+      viewport: window.innerWidth,
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
+    }));
+    expect(dimensions.document, `document overflow at ${width}px: ${JSON.stringify(dimensions)}`).toBeLessThanOrEqual(width);
+    expect(dimensions.body, `body overflow at ${width}px: ${JSON.stringify(dimensions)}`).toBeLessThanOrEqual(width);
+  }
 });
