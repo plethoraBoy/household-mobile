@@ -15,7 +15,9 @@
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
-    "format": "pnpm -r format"
+    "format": "pnpm -r format",
+    "ci:verify": "bash scripts/ci-verify.sh",
+    "setup:hooks": "node scripts/install-hooks.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.1",
