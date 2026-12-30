@@ -2,9 +2,9 @@
 
 ## Mandatory quality gates before every push
 
-- Never push code that has not passed the complete web quality pipeline.
+- Never push code that has not passed the complete repository quality pipeline.
 - Before every `git push`, run `pnpm ci:verify` from the repository root.
-- The pipeline must pass ESLint, TypeScript typechecking, unit tests, Playwright end-to-end tests, and the production build.
+- The pipeline must pass workspace-wide lint, TypeScript typechecking, unit tests, Playwright end-to-end tests, and builds for every pnpm workspace (web, API, and shared packages).
 - Fix every error caused by the change before pushing. Do not skip, weaken, delete, or silently bypass tests to make CI green.
 - If a test requires a browser locally, the verification script installs Playwright Chromium before running E2E tests.
 - Keep `pnpm-lock.yaml` synchronized with all package manifests. Use `pnpm install --frozen-lockfile` in CI; do not make CI rewrite or auto-commit the lockfile.
