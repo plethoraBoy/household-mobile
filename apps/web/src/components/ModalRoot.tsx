@@ -19,7 +19,7 @@ export function ModalRoot() {
     <Modal isOpen onOpenChange={(isOpen) => { if (!isOpen) closeModal(); }}>
       <Modal.Backdrop variant="blur" isDismissable>
         <Modal.Container placement="center" size="lg" scroll="inside">
-          <Modal.Dialog aria-label="Household dialog" className="relative w-full max-w-xl card p-6 shadow-float max-h-[90vh] overflow-auto bg-[var(--surface-solid)]">
+          <Modal.Dialog aria-label="Household dialog" className="modal-viewport relative w-[calc(100vw-1.5rem)] sm:w-full max-w-xl card p-4 sm:p-6 shadow-float max-h-[min(90dvh,900px)] overflow-y-auto overflow-x-hidden bg-[var(--surface-solid)]">
             <Modal.CloseTrigger aria-label="Close" className="absolute top-4 right-4 btn btn-ghost btn-sm !px-2">
               <X size={18} />
             </Modal.CloseTrigger>
