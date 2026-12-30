@@ -19,9 +19,10 @@ export function Composer() {
     { role: "assistant", text: "Hi! I can add events, chores, shopping items, bills, expenses, notes — and answer simple questions about your household. Try: “Add milk to shopping”." }
   ]);
   const listRef = useRef<HTMLDivElement>(null);
+  const mobileListRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { if (composerDraft) { setInput(composerDraft); setComposerDraft(""); setOpen(true); } }, [composerDraft, setComposerDraft]);
-  useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" }); }, [messages, open]);
+  useEffect(() => { const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches; for (const r of [listRef, mobileListRef]) r.current?.scrollTo({ top: r.current.scrollHeight, behavior: smooth ? "smooth" : "auto" }); }, [messages, open]);
   useEffect(() => { if (!open) return; const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); }; window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey); }, [open]);
   function handleVoice() { startVoice((text) => { setInput((prev) => prev ? prev + " " + text : text); setOpen(true); }, (msg) => setMessages((m) => [...m, { role: "assistant", text: msg }])); }
 
@@ -54,11 +55,11 @@ export function Composer() {
             <button type="button" aria-label="Close assistant" className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
             <div className="card absolute inset-x-3 shadow-float flex max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom,0px))] flex-col overflow-hidden rounded-[1.75rem]" style={{ bottom: "calc(5.25rem + env(safe-area-inset-bottom, 0px))" }}>
               <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)]">
-                <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)]"><Sparkles size={14} /></span><div><p className="text-sm font-semibold">Household assistant</p><p className="text-[11px] text-[var(--muted)]">Local-first · actions save to your household</p></div></div>
+                <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)]"><Sparkles size={14} /></span><div><p className="text-sm font-semibold">Household assistant</p><p className="text-xs text-[var(--muted)]">Local-first · actions save to your household</p></div></div>
                 <button type="button" className="btn btn-ghost btn-sm !px-2" onClick={() => setOpen(false)} aria-label="Close"><X size={18} /></button>
               </div>
-              <div className="overflow-auto p-4 space-y-3">
-                {messages.map((m, i) => (<div key={i} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}><div className={cn("max-w-[88%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap", m.role === "user" ? "bg-[var(--accent)] text-[var(--accent-contrast)] rounded-br-md" : "bg-[var(--surface-2)] border border-[var(--line)] text-[var(--ink)] rounded-bl-md")}>{m.text}</div></div>))}
+              <div ref={mobileListRef} className="sheet-scroll min-h-0 flex-1 overflow-y-auto p-4 space-y-3" aria-live="polite">
+                {messages.map((m, i) => (<div key={i} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}><div className={cn("max-w-[88%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words", m.role === "user" ? "bg-[var(--accent)] text-[var(--accent-contrast)] rounded-br-md" : "bg-[var(--surface-2)] border border-[var(--line)] text-[var(--ink)] rounded-bl-md")}>{m.text}</div></div>))}
                 {busy && <div className="text-xs text-[var(--muted)]">Thinking…</div>}
               </div>
               <div className="flex items-center gap-1 border-t border-[var(--line)] p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]">
@@ -76,20 +77,20 @@ export function Composer() {
       <div className="hidden md:block fixed left-1/2 -translate-x-1/2 z-40 w-[min(920px,calc(100vw-1rem))]" style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}>
         {open && (
           <div className="mb-3 card overflow-hidden shadow-float">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)] bg-white/50">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)] bg-[var(--surface-2)]">
               <div className="flex items-center gap-2">
-                <div className="h-8 w-8 rounded-full bg-[#1A1A1D] text-white flex items-center justify-center"><Sparkles size={14}/></div>
+                <div className="h-8 w-8 rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] flex items-center justify-center"><Sparkles size={14}/></div>
                 <div>
                   <p className="text-sm font-semibold">Household assistant</p>
-                  <p className="text-[11px] text-[var(--muted)]">Local-first · actions save to your household</p>
+                  <p className="text-xs text-[var(--muted)]">Local-first · actions save to your household</p>
                 </div>
               </div>
               <button className="btn btn-ghost btn-sm !px-2" onClick={()=>setOpen(false)} aria-label="Close"><X size={16}/></button>
             </div>
-            <div ref={listRef} className="max-h-[320px] overflow-auto p-4 space-y-3 bg-white/30">
+            <div ref={listRef} className="sheet-scroll max-h-[320px] min-h-0 overflow-y-auto p-4 space-y-3" aria-live="polite">
               {messages.map((m, i) => (
                 <div key={i} className={cn("flex", m.role==="user" ? "justify-end" : "justify-start")}>
-                  <div className={cn("max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap", m.role==="user" ? "bg-[#1A1A1D] text-white rounded-br-md" : "bg-white/80 border border-[var(--line)] text-[var(--ink)] rounded-bl-md")}>
+                  <div className={cn("max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words", m.role==="user" ? "bg-[var(--accent)] text-[var(--accent-contrast)] rounded-br-md" : "bg-[var(--surface-2)] border border-[var(--line)] text-[var(--ink)] rounded-bl-md")}>
                     {m.text}
                   </div>
                 </div>
@@ -111,7 +112,7 @@ export function Composer() {
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSubmit(); } }}
           />
           <button className="btn btn-ghost !px-3 !py-3 hidden sm:inline-flex" aria-label="Voice input" onClick={() => handleVoice()} title="Voice (browser support)"><Mic size={18}/></button>
-          <button className="h-11 w-11 rounded-full bg-[#1A1A1D] text-white flex items-center justify-center hover:opacity-90 disabled:opacity-50" onClick={() => handleSubmit()} disabled={!input.trim() || busy} aria-label="Send">
+          <button className="h-11 w-11 flex-none rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] flex items-center justify-center hover:opacity-90 disabled:opacity-50" onClick={() => handleSubmit()} disabled={!input.trim() || busy} aria-label="Send">
             <Send size={17} />
           </button>
         </div>

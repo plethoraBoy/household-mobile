@@ -110,11 +110,11 @@ export function BoardView() {
         <button className="btn btn-primary" type="submit"><Plus size={16}/> Add</button>
       </form>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4 items-start">
+      <div className="flex gap-4 items-start overflow-x-auto pb-2 h-scroll h-snap xl:grid xl:grid-cols-5 xl:overflow-visible" role="region" aria-label="Board columns. Swipe sideways to move between columns on small screens.">
         {COLUMNS.map(col => {
           const colCards = cards.filter(c => c.column === col.id);
           return (
-            <div key={col.id} className="card p-4 min-h-[260px] bg-white/55"
+            <div key={col.id} className="card p-4 min-h-[260px] w-[82vw] min-w-[82vw] sm:w-[340px] sm:min-w-[340px] xl:w-auto xl:min-w-0 flex-none xl:flex-none bg-[var(--surface)]"
               onDragOver={(e)=>e.preventDefault()}
               onDrop={() => { if (drag && canMoveTo(drag, col.id)) void moveCard(drag, col.id); setDrag(null); }}
             >
@@ -122,21 +122,21 @@ export function BoardView() {
                 <h3 className="font-semibold text-sm">{col.label}</h3>
                 <span className="text-xs text-[var(--muted)] tabular-nums bg-black/5 px-2 py-0.5 rounded-full">{colCards.length}</span>
               </div>
-              <p className="text-[11px] text-[var(--muted)] mb-4">{col.hint}</p>
+              <p className="text-xs text-[var(--muted)] mb-4">{col.hint}</p>
               <div className="space-y-2.5">
                 {colCards.map(card => (
                   <div key={`${card.kind}-${card.id}`}
                     draggable={card.kind === "chore" || card.kind === "shopping" || card.kind === "bill"}
                     onDragStart={() => setDrag(card)}
                     onDragEnd={() => setDrag(null)}
-                    className={cn("rounded-2xl border border-[var(--line)] bg-white/80 p-3 shadow-sm hover:shadow-md transition-shadow", card.kind === "chore" || card.kind === "shopping" || card.kind === "bill" ? "cursor-grab active:cursor-grabbing" : "cursor-default")}
+                    className={cn("rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-3 shadow-sm hover:shadow-md transition-shadow", card.kind === "chore" || card.kind === "shopping" || card.kind === "bill" ? "cursor-grab active:cursor-grabbing" : "cursor-default")}
                   >
                     <div className="flex items-start gap-2">
                       <GripVertical size={14} className="text-[var(--muted)] mt-0.5 flex-none" />
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium leading-snug">{card.title}</p>
                         <div className="mt-2 flex items-center justify-between gap-2">
-                          <span className="text-[10px] uppercase tracking-wide text-[var(--muted)]">{card.kind} · {card.meta}</span>
+                          <span className="text-xs uppercase tracking-wide text-[var(--muted)] break-words">{card.kind} · {card.meta}</span>
                           {card.assignee && <span className="h-5 w-5 rounded-full bg-[#6E9CF6] text-white text-[8px] font-bold flex items-center justify-center">{card.assignee}</span>}
                         </div>
                       </div>

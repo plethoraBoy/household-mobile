@@ -94,19 +94,19 @@ export function CalendarView() {
           <h1 className="mt-2 text-[2rem] leading-[1.05] sm:text-4xl md:text-5xl font-semibold tracking-tight display-serif">{rangeLabel}</h1>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1 bg-white/60 border border-[var(--line)] rounded-full p-1">
-            <button onClick={() => setMode("three")} className={cn("px-3 py-2 rounded-full text-xs font-semibold", mode==="three" ? "bg-[var(--accent)] text-[var(--accent-contrast)]":"text-[var(--muted)]")}>3 days</button>
-            <button onClick={() => setMode("week")} className={cn("px-3 py-2 rounded-full text-xs font-semibold", mode==="week" ? "bg-[var(--accent)] text-[var(--accent-contrast)]":"text-[var(--muted)]")}>Week</button>
+          <div className="flex items-center gap-1 bg-[var(--surface-2)] border border-[var(--line)] rounded-full p-1" role="group" aria-label="Calendar view mode">
+            <button onClick={() => setMode("three")} aria-pressed={mode==="three"} className={cn("px-3 min-h-[44px] inline-flex items-center rounded-full text-xs font-semibold", mode==="three" ? "bg-[var(--accent)] text-[var(--accent-contrast)]":"text-[var(--muted)]")}>3 days</button>
+            <button onClick={() => setMode("week")} aria-pressed={mode==="week"} className={cn("px-3 min-h-[44px] inline-flex items-center rounded-full text-xs font-semibold", mode==="week" ? "bg-[var(--accent)] text-[var(--accent-contrast)]":"text-[var(--muted)]")}>Week</button>
           </div>
-          <div className="flex items-center gap-1 bg-white/60 border border-[var(--line)] rounded-full p-1">
+          <div className="flex items-center gap-1 bg-[var(--surface-2)] border border-[var(--line)] rounded-full p-1">
             <button className="btn btn-ghost btn-sm !px-2" onClick={prev} aria-label="Previous"><ChevronLeft size={16}/></button>
-            <button className="px-3 py-2 rounded-full text-xs font-semibold hover:bg-black/5" onClick={gotoToday}>Today</button>
+            <button className="px-3 min-h-[44px] inline-flex items-center rounded-full text-xs font-semibold hover:bg-black/5" onClick={gotoToday}>Today</button>
             <button className="btn btn-ghost btn-sm !px-2" onClick={next} aria-label="Next"><ChevronRight size={16}/></button>
           </div>
-          <div className="flex items-center gap-1">
-            <button onClick={() => setSelectedMemberId("all")} className={cn("h-9 px-3 rounded-full text-xs font-bold border", selectedMemberId==="all"?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)] text-[var(--muted)]")}>All</button>
+          <div className="flex items-center gap-1 flex-wrap" role="group" aria-label="Filter by member">
+            <button onClick={() => setSelectedMemberId("all")} aria-pressed={selectedMemberId==="all"} aria-label="Show everyone's events" className={cn("h-11 px-3 rounded-full text-xs font-bold border", selectedMemberId==="all"?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-[var(--surface-2)] border-[var(--line)] text-[var(--muted)]")}>All</button>
             {members.map(m => (
-              <button key={m.id} onClick={() => setSelectedMemberId(m.id)} className={cn("h-9 w-9 rounded-full text-[11px] font-bold border-2 transition-all", selectedMemberId===m.id?"ring-2 ring-[var(--ink)] ring-offset-1":"opacity-80 hover:opacity-100")} style={{backgroundColor:m.color, color:"white", borderColor:"white"}} title={m.name}>{m.initials}</button>
+              <button key={m.id} onClick={() => setSelectedMemberId(m.id)} aria-pressed={selectedMemberId===m.id} aria-label={`Show ${m.name}'s events`} className={cn("h-11 w-11 min-h-[44px] min-w-[44px] rounded-full text-[11px] font-bold border-2 transition-all", selectedMemberId===m.id?"ring-2 ring-[var(--ink)] ring-offset-1":"opacity-80 hover:opacity-100")} style={{backgroundColor:m.color, color:"white", borderColor:"white"}} title={m.name}>{m.initials}</button>
             ))}
           </div>
           <Button variant="primary" onPress={() => openModal({type:"event", defaultDate: anchor.toISOString().slice(0,10)})}><Plus size={16}/> Add event</Button>
@@ -121,7 +121,7 @@ export function CalendarView() {
             <p className="text-xs text-[var(--muted)]">Bills, chores, and small things around the days you’re viewing.</p>
           </div>
         </div>
-        <div className="grid gap-3" style={{gridTemplateColumns:`repeat(${days.length}, minmax(0,1fr))`}}>
+        <div className={cn("grid gap-3", days.length > 3 ? "grid-cols-2 min-[560px]:grid-cols-4 lg:grid-cols-7" : "grid-cols-3")}>
           {days.map(day => {
             const dChores = dayChores(day);
             const dBills = dayBills(day);
@@ -143,8 +143,8 @@ export function CalendarView() {
         </div>
       </div>
 
-      {/* Calendar grid */}
-      <div className="card p-0 overflow-auto">
+      {/* Calendar grid — deliberate horizontal scroll on narrow screens */}
+      <div className="card p-0 h-scroll" role="region" aria-label="Calendar time grid. Scroll horizontally to see all days.">
         <div className="min-w-[720px]">
           {/* Day headers */}
           <div className="grid border-b border-[var(--line)]" style={{gridTemplateColumns:`80px repeat(${days.length}, minmax(0,1fr))`}}>
@@ -185,6 +185,7 @@ export function CalendarView() {
                       className="h-[72px] border-b border-[var(--line)] hover:bg-black/[0.015] transition-colors"
                       onDragOver={(e) => e.preventDefault()}
                       onDrop={() => handleDrop(day, h)}
+                      onClick={() => { if (!dragId) openModal({type:"event", defaultDate: day.toISOString().slice(0,10)}); }}
                       onDoubleClick={() => {
                         const start = new Date(day); start.setHours(h,0,0,0);
                         const end = new Date(day); end.setHours(h+1,0,0,0);
@@ -232,7 +233,7 @@ export function CalendarView() {
           </div>
         </div>
       </div>
-      <p className="text-xs text-[var(--muted)]">Tip: double-click a time slot to create an event. Drag an event to another slot to reschedule. Click an event to edit.</p>
+      <p className="text-xs text-[var(--muted)]">Tip: tap or double-click a time slot to create an event. Drag an event to another slot to reschedule. Click an event to edit. Swipe the grid sideways to see more days.</p>
     </div>
   );
 }

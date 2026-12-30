@@ -40,7 +40,7 @@ function LongPressNavButton({ label, active, icon, onActivate, onLongPress, clas
       aria-label={onLongPress ? `${label}. Long press to change custom tab.` : label}
       aria-current={active ? "page" : undefined}
       title={onLongPress ? "Long-press to change custom tab" : label}
-      className={cn("flex h-11 w-11 flex-none items-center justify-center rounded-full text-[11px] font-semibold transition-colors touch-none select-none", hideLabel ? "gap-0" : "flex-col gap-0.5 px-2 w-auto", active ? "bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm" : "text-[var(--muted)] hover:bg-[var(--surface-2)]", className)}
+      className={cn("flex h-11 w-11 flex-none items-center justify-center rounded-full text-xs font-semibold transition-colors touch-none select-none", hideLabel ? "gap-0" : "flex-col gap-0.5 px-2 w-auto", active ? "bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm" : "text-[var(--muted)] hover:bg-[var(--surface-2)]", className)}
       onContextMenu={(e) => { e.preventDefault(); onLongPress?.(); }}
       onClick={() => { if (fired.current) { fired.current = false; return; } onActivate(); }}
       onPointerDown={(e) => { if (!onLongPress) return; fired.current = false; startPos.current = { x: e.clientX, y: e.clientY }; clear(); timer.current = setTimeout(() => { fired.current = true; onLongPress(); }, 500); }}
@@ -143,6 +143,13 @@ export function AppShell() {
     { id: "more", label: "More" },
   ];
 
+  // Mobile bottom-nav ids, with the custom slot de-duplicated against the
+  // built-in Calendar tab when the user picks Calendar as their custom module.
+  const mobileNavIds = (() => {
+    const raw = ((prefs.bottomNavItems && prefs.bottomNavItems.length ? prefs.bottomNavItems : ["today","calendar","house","custom","more"]) as string[]).filter((id) => id !== "more");
+    return prefs.customNav === "calendar" && raw.includes("custom") ? raw.filter((id) => id !== "calendar") : raw;
+  })();
+
   const currentMember = members?.find(m => m.isYou) || members?.[0];
 
   if (ready && showOnboarding) {
@@ -153,27 +160,27 @@ export function AppShell() {
     <div className="min-h-[100dvh] px-3 sm:px-5 md:px-8 pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] pt-[env(safe-area-inset-top,0px)]">
       <div className="mx-auto max-w-[1380px]">
         {/* Top bar */}
-        <header className="pt-5 md:pt-7 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="md:hidden flex items-center gap-2 text-sm font-medium"><span className="text-[var(--ink)]">{household?.name || "Maple Street"}</span></div>
-            <div className="hidden md:flex items-center gap-2 text-sm muted">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/70 border border-[var(--line)] shadow-sm">
+        <header className="pt-5 md:pt-7 flex flex-wrap items-center justify-between gap-2 sm:gap-4 min-w-0">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="hidden min-[400px]:flex md:hidden items-center gap-2 text-sm font-medium min-w-0"><span className="text-[var(--ink)] truncate">{household?.name || "Maple Street"}</span></div>
+            <div className="hidden md:flex items-center gap-2 text-sm muted min-w-0">
+              <span className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-full bg-white/70 border border-[var(--line)] shadow-sm">
                 <span className="text-[13px]">??</span>
               </span>
-              <span className="font-medium text-[var(--ink)]">{household?.name || "Maple Street"}</span>
-              <span className="text-[var(--muted)]">/</span>
-              <span className="text-[var(--muted)] capitalize">{activeView === "custom" ? customLabel : activeView}</span>
+              <span className="font-medium text-[var(--ink)] truncate">{household?.name || "Maple Street"}</span>
+              <span className="text-[var(--muted)] flex-none">/</span>
+              <span className="text-[var(--muted)] capitalize truncate">{activeView === "custom" ? customLabel : activeView}</span>
             </div>
           </div>
 
-          <nav className="hidden md:flex items-center gap-1 glass rounded-full p-1.5 shadow-soft" aria-label="Primary">
+          <nav className="hidden md:flex order-3 xl:order-none w-full xl:w-auto justify-center min-w-0 overflow-x-auto no-scrollbar items-center gap-1 glass rounded-full p-1.5 shadow-soft" aria-label="Primary">
             {navItems.map((item) => (
               <button
                 key={item.id}
                 onClick={item.onClick || (() => setActiveView(item.id))}
                 onContextMenu={item.onContextMenu}
                 className={cn(
-                  "min-h-[44px] px-4 sm:px-5 py-2.5 rounded-full text-sm font-semibold transition-all duration-200 ease-out",
+                  "min-h-[44px] px-4 sm:px-5 py-2.5 rounded-full text-sm font-semibold whitespace-nowrap flex-none transition-all duration-200 ease-out",
                   activeView === item.id ? "bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm" : "text-[var(--muted)] hover:bg-black/5"
                 )}
                 aria-current={activeView === item.id ? "page" : undefined}
@@ -184,10 +191,10 @@ export function AppShell() {
             ))}
           </nav>
 
-          <div className="flex items-center gap-2">
-            <button className="btn btn-ghost !px-2.5 !py-2" aria-label="Search" onClick={() => openModal({ type: "search" })}><Search size={18} /></button>
+          <div className="flex items-center gap-1 sm:gap-2 flex-none">
+            <button className="btn btn-ghost !px-2.5 !py-2 flex-none" aria-label="Search" onClick={() => openModal({ type: "search" })}><Search size={18} /></button>
             <button
-              className={cn("hidden sm:inline-flex items-center gap-2 px-3 py-2 rounded-full text-xs font-medium border border-[var(--line)] bg-white/60 hover:bg-white/80", !online && "text-amber-700")}
+              className={cn("hidden lg:inline-flex items-center gap-2 px-3 py-2 rounded-full text-xs font-medium border border-[var(--line)] bg-white/60 hover:bg-white/80 flex-none", !online && "text-amber-700")}
               onClick={handleSyncNow}
               title={syncLabel}
             >
@@ -210,7 +217,7 @@ export function AppShell() {
               <Settings size={18} />
             </button>
             <button
-              className="ml-1 h-9 w-9 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-sm border-2 border-white/80"
+              className="ml-1 h-11 w-11 min-h-[44px] min-w-[44px] flex-none rounded-full flex items-center justify-center text-white text-xs font-bold shadow-sm border-2 border-white/80"
               style={{ backgroundColor: currentMember?.color || "#6E9CF6" }}
               title={currentMember?.name || "You"}
               onClick={() => openModal({ type: "settings" })}
@@ -247,10 +254,9 @@ export function AppShell() {
       </div>
 
       {/* Floating mobile bottom navigation */}
-      <nav aria-label="Primary mobile" className="md:hidden fixed inset-x-0 z-40 flex items-center justify-between gap-3 px-4" style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}>
-        <div className="glass rounded-[9999px] px-2 py-1.5 flex items-center gap-1 shadow-float">
-          {((prefs.bottomNavItems && prefs.bottomNavItems.length ? prefs.bottomNavItems : ["today","calendar","house","custom","more"]) as string[])
-            .filter((id) => id !== "more")
+      <nav aria-label="Primary mobile" className="md:hidden fixed inset-x-0 z-40 flex items-center justify-between gap-2 px-3 min-w-0" style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}>
+        <div className="glass rounded-[9999px] px-2 py-1.5 flex items-center gap-1 shadow-float min-w-0 overflow-x-auto no-scrollbar h-scroll">
+          {mobileNavIds
             .slice(0, 6)
             .map((id, idx) => {
             if (id === "today") return <LongPressNavButton key={`${id}-${idx}`} hideLabel label="Today" icon={<Sun size={20} />} active={activeView === "today"} onActivate={() => setActiveView("today")} />;

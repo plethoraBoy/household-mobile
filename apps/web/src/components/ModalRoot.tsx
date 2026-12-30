@@ -19,7 +19,7 @@ export function ModalRoot() {
     <Modal isOpen onOpenChange={(isOpen) => { if (!isOpen) closeModal(); }}>
       <Modal.Backdrop variant="blur" isDismissable>
         <Modal.Container placement="center" size="lg" scroll="inside">
-          <Modal.Dialog aria-label="Household dialog" className="relative w-full max-w-xl card p-6 shadow-float max-h-[90vh] overflow-auto bg-[var(--surface-solid)]">
+          <Modal.Dialog aria-label="Household dialog" className="sheet-scroll relative w-[calc(100vw-1.25rem)] sm:w-full max-w-xl card p-4 sm:p-6 shadow-float max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto overscroll-contain bg-[var(--surface-solid)]">
             <Modal.CloseTrigger aria-label="Close" className="absolute top-4 right-4 btn btn-ghost btn-sm !px-2">
               <X size={18} />
             </Modal.CloseTrigger>
@@ -46,7 +46,7 @@ export function ModalRoot() {
   );
 }
 
-function Label({ children }: { children: React.ReactNode }) { return <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">{children}</label>; }
+function Label({ children, htmlFor }: { children: React.ReactNode; htmlFor?: string }) { return <label htmlFor={htmlFor} className="block text-xs font-semibold text-[var(--muted)] mb-1.5">{children}</label>; }
 function friendlyErr(err: unknown): string { const a = err as { issues?: { message?: string; path?: (string|number)[] }[]; message?: string }; if (Array.isArray(a?.issues) && a.issues.length) { const i=a.issues[0]; const m=i.message||"Please check this field"; return i.path?.length?`${i.path[0]}: ${m}`:m; } return String(a?.message || err || "Something went wrong. Please try again."); }
 function FormErr({ msg }: { msg?: string }) { if(!msg) return null; return <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2">{msg}</p>; }
 function useFormState() { const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); async function run(fn: () => Promise<void>) { if (busy) return; setErr(""); setBusy(true); try { await fn(); } catch(e) { setErr(friendlyErr(e)); setBusy(false); } } return { err, setErr, busy, setBusy, run }; }
@@ -76,16 +76,16 @@ function EventModal() {
   return (
     <form onSubmit={save} className="space-y-4">
       <h2 className="text-2xl font-semibold pr-8 display-serif">{existing?"Edit event":"Add event"}</h2>
-      <div><Label>Title</Label><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Event title" autoFocus /></div>
-      <div className="grid grid-cols-3 gap-3">
-        <div><Label>Date</Label><Input variant="secondary" className="input" type="date" value={date} onChange={e=>setDate(e.target.value)} /></div>
-        <div><Label>Start</Label><Input variant="secondary" className="input" type="time" value={startTime} onChange={e=>setStartTime(e.target.value)} /></div>
-        <div><Label>End</Label><Input variant="secondary" className="input" type="time" value={endTime} onChange={e=>setEndTime(e.target.value)} /></div>
+      <div><Label htmlFor="event-title">Title</Label><Input id="event-title" variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Event title" autoFocus /></div>
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-3">
+        <div><Label htmlFor="event-date">Date</Label><Input id="event-date" variant="secondary" className="input" type="date" value={date} onChange={e=>setDate(e.target.value)} /></div>
+        <div><Label htmlFor="event-start">Start</Label><Input id="event-start" variant="secondary" className="input" type="time" value={startTime} onChange={e=>setStartTime(e.target.value)} /></div>
+        <div><Label htmlFor="event-end">End</Label><Input id="event-end" variant="secondary" className="input" type="time" value={endTime} onChange={e=>setEndTime(e.target.value)} /></div>
       </div>
-      <div><Label>Location</Label><Input variant="secondary" className="input" value={location} onChange={e=>setLocation(e.target.value)} placeholder="Optional" /></div>
+      <div><Label htmlFor="event-location">Location</Label><Input id="event-location" variant="secondary" className="input" value={location} onChange={e=>setLocation(e.target.value)} placeholder="Optional" /></div>
       <div><Label>Assign to</Label><div className="flex flex-wrap gap-2">{members.map(m => { const sel=assigneeIds.includes(m.id); return <button type="button" key={m.id} onClick={()=>setAssigneeIds(sel?assigneeIds.filter(x=>x!==m.id):[...assigneeIds,m.id])} className={cn("px-3 py-2 rounded-full text-sm border", sel?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")}>{m.name}</button>; })}</div></div>
       <FormErr msg={err} />
-      <div className="flex items-center gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":(existing?"Save changes":"Create event")}</button>{existing && <button type="button" className="btn btn-ghost text-red-600" onClick={remove}>Delete</button>}<button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+      <div className="flex flex-wrap items-center gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":(existing?"Save changes":"Create event")}</button>{existing && <button type="button" className="btn btn-ghost text-red-600" onClick={remove}>Delete</button>}<button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
     </form>
   );
 }
@@ -99,10 +99,10 @@ function ChoreModal() {
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Add chore</h2>
     <div><Label>Title</Label><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="What needs doing?" autoFocus /></div>
-    <div className="grid grid-cols-2 gap-3"><div><Label>Due date</Label><Input variant="secondary" className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} /></div><div><Label>Priority</Label><select className="input" value={priority} onChange={e=>setPriority(e.target.value as any)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div></div>
+    <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3"><div><Label>Due date</Label><Input variant="secondary" className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} /></div><div><Label>Priority</Label><select className="input" value={priority} onChange={e=>setPriority(e.target.value as any)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div></div>
     <div><Label>Assign to</Label><div className="flex flex-wrap gap-2">{members.map(m => { const sel=assigneeIds.includes(m.id); return <button type="button" key={m.id} onClick={()=>setAssigneeIds(sel?assigneeIds.filter(x=>x!==m.id):[...assigneeIds,m.id])} className={cn("px-3 py-2 rounded-full text-sm border", sel?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")}>{m.name}</button>; })}</div></div>
     <FormErr msg={err} />
-    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":"Add chore"}</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+    <div className="flex flex-wrap gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":"Add chore"}</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
 }
 
@@ -114,9 +114,9 @@ function ShoppingModal() {
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Add shopping item</h2>
     <div><Label>Item</Label><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Milk" autoFocus /></div>
-    <div className="grid grid-cols-2 gap-3"><div><Label>Quantity</Label><Input variant="secondary" className="input" value={quantity} onChange={e=>setQuantity(e.target.value)} placeholder="2" /></div><div><Label>Category</Label><select className="input" value={category} onChange={e=>setCategory(e.target.value)}>{["Groceries","Produce","Dairy","Bakery","Household","Personal care","Other"].map(c=><option key={c}>{c}</option>)}</select></div></div>
+    <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3"><div><Label>Quantity</Label><Input variant="secondary" className="input" value={quantity} onChange={e=>setQuantity(e.target.value)} placeholder="2" /></div><div><Label>Category</Label><select className="input" value={category} onChange={e=>setCategory(e.target.value)}>{["Groceries","Produce","Dairy","Bakery","Household","Personal care","Other"].map(c=><option key={c}>{c}</option>)}</select></div></div>
     <FormErr msg={err} />
-    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":"Add item"}</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+    <div className="flex flex-wrap gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":"Add item"}</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
 }
 
@@ -130,7 +130,7 @@ function NoteModal() {
     <div><Label>Title</Label><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Note title" autoFocus /></div>
     <div><Label>Body</Label><TextArea variant="secondary" className="input min-h-[160px]" value={body} onChange={e=>setBody(e.target.value)} placeholder="Write something..." /></div>
     <FormErr msg={err} />
-    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":"Save note"}</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+    <div className="flex flex-wrap gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":"Save note"}</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
 }
 
@@ -143,11 +143,11 @@ function TransactionModal() {
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Log transaction</h2>
     <div className="flex gap-2">{(["expense","income"] as const).map(t => <button type="button" key={t} onClick={()=>setType(t)} className={cn("px-4 py-2 rounded-full text-sm font-semibold border", type===t?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")}>{t}</button>)}</div>
-    <div className="grid grid-cols-2 gap-3"><div><Label>Amount</Label><Input variant="secondary" className="input" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} /></div><div><Label>Date</Label><Input variant="secondary" className="input" type="date" value={date} onChange={e=>setDate(e.target.value)} /></div></div>
+    <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3"><div><Label>Amount</Label><Input variant="secondary" className="input" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} /></div><div><Label>Date</Label><Input variant="secondary" className="input" type="date" value={date} onChange={e=>setDate(e.target.value)} /></div></div>
     <div><Label>Category</Label><select className="input" value={category} onChange={e=>setCategory(e.target.value)}>{["Groceries","Dining","Transport","Bills","Household","Shopping","Health","Entertainment","Subscriptions","Salary","Other"].map(c=><option key={c}>{c}</option>)}</select></div>
     <div><Label>Description</Label><Input variant="secondary" className="input" value={description} onChange={e=>setDescription(e.target.value)} placeholder="What was this for?" /></div>
     <FormErr msg={err} />
-    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":"Save"}</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+    <div className="flex flex-wrap gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":"Save"}</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
 }
 
@@ -160,10 +160,10 @@ function BillModal() {
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Add bill</h2>
     <div><Label>Name</Label><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Electricity" autoFocus /></div>
-    <div className="grid grid-cols-2 gap-3"><div><Label>Amount</Label><Input variant="secondary" className="input" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} /></div><div><Label>Due date</Label><Input variant="secondary" className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} /></div></div>
+    <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3"><div><Label>Amount</Label><Input variant="secondary" className="input" type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} /></div><div><Label>Due date</Label><Input variant="secondary" className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} /></div></div>
     <div><Label>Provider</Label><Input variant="secondary" className="input" value={provider} onChange={e=>setProvider(e.target.value)} placeholder="Optional" /></div>
     <FormErr msg={err} />
-    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":"Add bill"}</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+    <div className="flex flex-wrap gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":"Add bill"}</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
 }
 
@@ -176,9 +176,9 @@ function TripModal() {
     <h2 className="text-2xl font-semibold pr-8 display-serif">Plan a trip</h2>
     <div><Label>Name</Label><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="Trip name" autoFocus /></div>
     <div><Label>Destination</Label><Input variant="secondary" className="input" value={destination} onChange={e=>setDestination(e.target.value)} placeholder="Where to?" /></div>
-    <div className="grid grid-cols-2 gap-3"><div><Label>Start</Label><Input variant="secondary" className="input" type="date" value={startDate} onChange={e=>setStartDate(e.target.value)} /></div><div><Label>End</Label><Input variant="secondary" className="input" type="date" value={endDate} onChange={e=>setEndDate(e.target.value)} /></div></div>
+    <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3"><div><Label>Start</Label><Input variant="secondary" className="input" type="date" value={startDate} onChange={e=>setStartDate(e.target.value)} /></div><div><Label>End</Label><Input variant="secondary" className="input" type="date" value={endDate} onChange={e=>setEndDate(e.target.value)} /></div></div>
     <FormErr msg={err} />
-    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":"Create trip"}</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+    <div className="flex flex-wrap gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":"Create trip"}</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
 }
 
@@ -213,7 +213,7 @@ function RecipeModal() {
     <div><Label>Ingredients (one per line)</Label><TextArea variant="secondary" className="input min-h-[120px]" value={ingredients} onChange={e=>setIngredients(e.target.value)} placeholder="Pasta\nTomatoes\nGarlic" /></div>
     <div><Label>Instructions</Label><TextArea variant="secondary" className="input min-h-[160px]" value={instructions} onChange={e=>setInstructions(e.target.value)} placeholder="Steps…" /></div>
     <FormErr msg={err} />
-    <div className="flex items-center gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":(existing ? "Save changes" : "Save recipe")}</button>{existing && <button type="button" className="btn btn-ghost text-red-600" onClick={remove}>Delete</button>}<button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
+    <div className="flex flex-wrap items-center gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":(existing ? "Save changes" : "Save recipe")}</button>{existing && <button type="button" className="btn btn-ghost text-red-600" onClick={remove}>Delete</button>}<button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
 }
 
@@ -225,7 +225,7 @@ function AiActionModal() {
     <h2 className="text-2xl font-semibold pr-8 display-serif">Assistant action</h2>
     <p className="text-sm text-[var(--muted)]">Review this before it is saved to your household.</p>
     {text ? <p className="rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-4 text-sm whitespace-pre-wrap">{text}</p> : <p className="text-sm text-[var(--muted)]">Nothing to review yet. Open the assistant and describe what you would like to add.</p>}
-    <div className="flex gap-2 pt-2"><button className="btn btn-primary" type="button" onClick={() => { if (text) setComposerDraft(text); closeModal(); }}>Open in assistant</button><button className="btn btn-ghost" type="button" onClick={closeModal}>Cancel</button></div>
+    <div className="flex flex-wrap gap-2 pt-2"><button className="btn btn-primary" type="button" onClick={() => { if (text) setComposerDraft(text); closeModal(); }}>Open in assistant</button><button className="btn btn-ghost" type="button" onClick={closeModal}>Cancel</button></div>
   </div>);
 }
 

@@ -86,7 +86,7 @@ function ChoresModule() {
         <h3 className="font-semibold mb-4">Add a chore</h3>
         <form onSubmit={add} className="space-y-3">
           <Field label="Title"><Input variant="secondary" className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Vacuum living room" /></Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
             <Field label="Due date"><Input variant="secondary" className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} /></Field>
             <Field label="Priority"><select className="input" value={priority} onChange={e=>setPriority(e.target.value as any)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></Field>
           </div>
@@ -432,7 +432,7 @@ function SavingsModule() {
         <h3 className="font-semibold mb-4">Create savings goal</h3>
         <form onSubmit={add} className="space-y-3">
           <Field label="Goal name"><Input variant="secondary" className="input" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Emergency fund" /></Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
             <Field label="Target amount"><Input variant="secondary" className="input" type="number" min="0" step="0.01" value={target} onChange={e=>setTarget(e.target.value)} placeholder="0.00" /></Field>
             <Field label="Deadline (optional)"><Input variant="secondary" className="input" type="date" value={deadline} onChange={e=>setDeadline(e.target.value)} /></Field>
           </div>

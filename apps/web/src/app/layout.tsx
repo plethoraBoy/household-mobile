@@ -1,6 +1,7 @@
 ﻿import type { Metadata, Viewport } from "next";
 import { DM_Sans, DM_Serif_Display } from "next/font/google";
 import "./globals.css";
+import { RegisterSW } from "@/components/RegisterSW";
 
 const display = DM_Serif_Display({
   subsets: ["latin"],
@@ -45,7 +46,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning className={`${display.variable} ${sans.variable}`}>
-      <body className={sans.className}>{children}</body>
+      <body className={sans.className}>{children}<RegisterSW /></body>
     </html>
   );
 }

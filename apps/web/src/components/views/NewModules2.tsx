@@ -112,7 +112,7 @@ export function AccountsModule() {
       <form onSubmit={submit} className="card p-5 space-y-4">
         <h3 className="font-semibold">Add account</h3>
         <Field label="Account name"><Input aria-label="Account name" value={name} onChange={e=>setName(e.target.value)} required placeholder="e.g. Main bank account" className="input" /></Field>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
           <Field label="Type"><select aria-label="Account type" value={type} onChange={e=>setType(e.target.value)} className="input w-full"><option value="cash">Cash</option><option value="bank">Bank</option><option value="wallet">Wallet</option><option value="card">Card</option><option value="other">Other</option></select></Field>
           <Field label="Currency"><Input aria-label="Account currency" value={currency} onChange={e=>setCurrency(e.target.value)} maxLength={3} className="input" /></Field>
         </div>
@@ -161,11 +161,11 @@ export function SubscriptionsModule() {
       <form onSubmit={submit} className="card p-5 space-y-4">
         <h3 className="font-semibold">Add subscription</h3>
         <Field label="Name"><Input aria-label="Subscription name" value={name} onChange={e=>setName(e.target.value)} required placeholder="e.g. Music streaming" className="input" /></Field>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
           <Field label="Amount"><Input aria-label="Subscription amount" type="number" step="any" min="0" value={amount} onChange={e=>setAmount(e.target.value)} required placeholder="0.00" className="input" /></Field>
           <Field label="Currency"><Input aria-label="Subscription currency" value={currency} onChange={e=>setCurrency(e.target.value)} maxLength={3} className="input" /></Field>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
           <Field label="Billing cycle"><select aria-label="Billing cycle" value={cycle} onChange={e=>setCycle(e.target.value)} className="input w-full"><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option><option value="custom">Custom (monthly)</option></select></Field>
           <Field label="Next renewal"><Input aria-label="Next renewal date" type="date" value={nextDate} onChange={e=>setNextDate(e.target.value)} className="input" /></Field>
         </div>
@@ -228,7 +228,7 @@ export function UtilitiesModule() {
           <h3 className="font-semibold">Record a meter reading</h3>
           <p className="text-xs text-[var(--muted)]">Readings are entered manually by you — this app never guesses or fetches meter data.</p>
           <Field label="Account"><select aria-label="Reading account" value={readingAcct} onChange={e=>setReadingAcct(e.target.value)} className="input w-full"><option value="">Select account…</option>{live.map(a=><option key={a.id} value={a.id}>{a.provider} ({a.kind})</option>)}</select></Field>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-3">
             <Field label="Date"><Input aria-label="Reading date" type="date" value={date} onChange={e=>setDate(e.target.value)} className="input" /></Field>
             <Field label="Reading"><Input aria-label="Reading value" type="number" step="any" min="0" value={value} onChange={e=>setValue(e.target.value)} required className="input" /></Field>
             <Field label="Unit"><Input aria-label="Reading unit" value={unit} onChange={e=>setUnit(e.target.value)} className="input" /></Field>
@@ -275,7 +275,7 @@ export function ContactsModule() {
         <h3 className="font-semibold">Add contact</h3>
         <Field label="Name"><Input aria-label="Contact name" value={name} onChange={e=>setName(e.target.value)} required placeholder="e.g. Landlord" className="input" /></Field>
         <Field label="Kind"><select aria-label="Contact kind" value={kind} onChange={e=>setKind(e.target.value)} className="input w-full"><option value="general">General</option><option value="emergency">Emergency</option><option value="service">Service</option><option value="other">Other</option></select></Field>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
           <Field label="Phone"><Input aria-label="Contact phone" type="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+91 …" className="input" /></Field>
           <Field label="Email"><Input aria-label="Contact email" type="email" value={email} onChange={e=>setEmail(e.target.value)} className="input" /></Field>
         </div>
@@ -358,7 +358,7 @@ export function VehiclesModule() {
         <h3 className="font-semibold">Add vehicle</h3>
         <Field label="Vehicle name"><Input aria-label="Vehicle name" value={name} onChange={e=>setName(e.target.value)} required placeholder="e.g. Family car" className="input" /></Field>
         <Field label="Plate (optional)"><Input aria-label="Vehicle plate" value={plate} onChange={e=>setPlate(e.target.value)} className="input" /></Field>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
           <Field label="Insurance expiry"><Input aria-label="Insurance expiry" type="date" value={insurance} onChange={e=>setInsurance(e.target.value)} className="input" /></Field>
           <Field label="Next service"><Input aria-label="Vehicle next service" type="date" value={serviceDate} onChange={e=>setServiceDate(e.target.value)} className="input" /></Field>
         </div>
@@ -404,7 +404,7 @@ export function PetsModule() {
         <h3 className="font-semibold">Add pet</h3>
         <Field label="Pet name"><Input aria-label="Pet name" value={name} onChange={e=>setName(e.target.value)} required placeholder="e.g. Milo" className="input" /></Field>
         <Field label="Species"><Input aria-label="Pet species" value={species} onChange={e=>setSpecies(e.target.value)} required placeholder="Dog, cat…" className="input" /></Field>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
           <Field label="Next vet visit"><Input aria-label="Next vet date" type="date" value={vetDate} onChange={e=>setVetDate(e.target.value)} className="input" /></Field>
           <Field label="Feeding schedule"><Input aria-label="Feeding schedule" value={feeding} onChange={e=>setFeeding(e.target.value)} placeholder="Twice daily" className="input" /></Field>
         </div>

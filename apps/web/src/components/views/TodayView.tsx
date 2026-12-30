@@ -10,6 +10,7 @@ import { formatMoneyMinor, monthKey, isLowStock, isExpiringSoon } from "@househo
 import { Plus, ChevronRight, CheckCircle2, Circle, Clock, MapPin, ShoppingCart, Receipt, Sparkles, CalendarDays, Wallet, TrendingUp, PiggyBank, Package, Plane, Ticket, Wrench, Search, Settings2, X } from "lucide-react";
 import { motion } from "framer-motion";
 import { Button } from "@heroui/react";
+import { StatCard, LoadingState } from "@/components/ui";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, PieChart, Pie, Cell, LineChart, Line, CartesianGrid } from "recharts";
 
 const WIDGETS: { id: string; label: string }[] = [
@@ -139,18 +140,15 @@ export function TodayView() {
 
   const sections: Record<string, () => React.ReactNode> = {
     kpis: () => (
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" aria-label="Household summary">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3" aria-label="Household summary">
         {kpis.map(k => { const Icon = k.icon; return (
-          <button key={k.label} onClick={k.onClick} className="card p-4 text-left hover:shadow-float transition-shadow min-h-[44px]">
-            <span className="flex items-center justify-between"><span className="text-xs font-medium text-[var(--muted)]">{k.label}</span><Icon size={16} className={k.danger ? "text-red-600" : "text-[var(--muted)]"} /></span>
-            <span className="block mt-2 text-xl sm:text-2xl font-semibold tabular-nums tracking-tight truncate">{k.value}</span>
-            <span className={cn("block mt-1 text-xs truncate", k.danger ? "text-red-600 font-medium" : "text-[var(--muted)]")}>{k.sub}</span>
-          </button> ); })}
+          <StatCard key={k.label} label={k.label} value={k.value} sub={k.sub} danger={k.danger} onClick={k.onClick} icon={<Icon size={16} />} />
+        ); })}
       </div>
     ),
     schedule: () => (
       <div className="grid grid-cols-1 xl:grid-cols-[1.1fr_0.9fr] gap-6">
-        <motion.div initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} className="card p-6 relative overflow-hidden bg-[linear-gradient(135deg,#F6ECE4_0%,#F2DFD3_45%,#EDE7F6_100%)] dark:bg-[linear-gradient(135deg,#2A2320_0%,#332A2E_45%,#2A2D3A_100%)]">
+        <motion.div initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} className="card p-4 sm:p-6 relative overflow-hidden bg-[linear-gradient(135deg,#F6ECE4_0%,#F2DFD3_45%,#EDE7F6_100%)] dark:bg-[linear-gradient(135deg,#2A2320_0%,#332A2E_45%,#2A2D3A_100%)]">
           <p className="text-xs font-bold tracking-[0.18em] uppercase text-[#6f625a]">Up next</p>
           {nextEvent ? (<>
             <div className="mt-3 flex items-baseline gap-3 flex-wrap"><span className="text-3xl font-semibold tabular-nums">{humanCountdown(nextEvent.start)}</span><span className="text-sm text-[var(--muted)] tabular-nums">{formatTimeLabel(new Date(nextEvent.start))}</span></div>
@@ -164,7 +162,7 @@ export function TodayView() {
           </>)}
           {upcomingEvents.length > 1 && <div className="mt-5 space-y-2">{upcomingEvents.slice(1).map(ev => <button key={ev.id} onClick={()=>openModal({type:"event", id: ev.id})} className="w-full flex items-center justify-between gap-3 text-left text-sm py-2 border-t border-black/5 dark:border-white/10"><span className="truncate font-medium">{ev.title}</span><span className="text-[var(--muted)] tabular-nums flex-none">{new Date(ev.start).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})} · {formatTimeLabel(new Date(ev.start))}</span></button>)}</div>}
         </motion.div>
-        <div className="card p-6">
+        <div className="card p-4 sm:p-6">
           <div className="flex items-center justify-between gap-4"><div><h3 className="text-lg font-semibold">Today&apos;s checklist</h3><p className="text-sm text-[var(--muted)] mt-0.5">Tap to complete — recurring chores schedule their next run.</p></div><button className="btn btn-ghost btn-sm" onClick={() => openModal({type:"chore"})}><Plus size={15}/> Add</button></div>
           <div className="mt-4 divide-y divide-[var(--line)]">
             {todaysChores.length === 0 && activeBills.filter(b=>b.status==="due"||b.status==="overdue").length === 0 && <div className="py-8 text-center text-sm text-[var(--muted)]">All clear for today.</div>}
@@ -187,25 +185,25 @@ export function TodayView() {
     finance: () => (
       <div className="space-y-6">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="card p-5">
+          <div className="card p-4 sm:p-5 min-w-0">
             <h3 className="font-semibold">Income vs expenses</h3><p className="text-xs text-[var(--muted)]">Last 6 months · {currency}</p>
             {last6Months.every(m=>m.income===0&&m.expense===0) ? <div className="py-10 text-center text-sm text-[var(--muted)]">No transactions yet — log income or an expense in Money.</div> : (
-              <div className="h-56 mt-3"><ResponsiveContainer width="100%" height="100%"><BarChart data={last6Months}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="label" tick={{fontSize:11}}/><YAxis tick={{fontSize:11}} width={44}/><Tooltip formatter={(v:any)=>mask(formatMoneyMinor(Math.round(Number(v)*100), currency, locale))}/><Bar dataKey="income" fill="#3D9A6C" radius={[4,4,0,0]}/><Bar dataKey="expense" fill="#E07856" radius={[4,4,0,0]}/></BarChart></ResponsiveContainer></div>)}
+              <div className="h-56 mt-3 min-w-0"><ResponsiveContainer width="100%" height="100%"><BarChart data={last6Months}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="label" tick={{fontSize:11}}/><YAxis tick={{fontSize:11}} width={44}/><Tooltip formatter={(v:any)=>mask(formatMoneyMinor(Math.round(Number(v)*100), currency, locale))}/><Bar dataKey="income" fill="#3D9A6C" radius={[4,4,0,0]}/><Bar dataKey="expense" fill="#E07856" radius={[4,4,0,0]}/></BarChart></ResponsiveContainer></div>)}
           </div>
-          <div className="card p-5">
+          <div className="card p-4 sm:p-5 min-w-0">
             <h3 className="font-semibold">Spending by category</h3><p className="text-xs text-[var(--muted)]">This month</p>
             {categoryData.length === 0 ? <div className="py-10 text-center text-sm text-[var(--muted)]">No spending this month yet.</div> : (
-              <div className="h-56 mt-3"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={categoryData} dataKey="value" nameKey="name" innerRadius={48} outerRadius={78} paddingAngle={2}>{categoryData.map((_,i)=><Cell key={i} fill={PIE_COLORS[i%PIE_COLORS.length]}/>)}</Pie><Tooltip formatter={(v:any)=>mask(formatMoneyMinor(Math.round(Number(v)*100), currency, locale))}/></PieChart></ResponsiveContainer></div>)}
+              <div className="h-56 mt-3 min-w-0"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={categoryData} dataKey="value" nameKey="name" innerRadius={48} outerRadius={78} paddingAngle={2}>{categoryData.map((_,i)=><Cell key={i} fill={PIE_COLORS[i%PIE_COLORS.length]}/>)}</Pie><Tooltip formatter={(v:any)=>mask(formatMoneyMinor(Math.round(Number(v)*100), currency, locale))}/></PieChart></ResponsiveContainer></div>)}
             {categoryData.length > 0 && <div className="flex flex-wrap gap-2 mt-1">{categoryData.map((c,i)=><span key={c.name} className="inline-flex items-center gap-1.5 text-xs"><span className="h-2.5 w-2.5 rounded-full" style={{background:PIE_COLORS[i%PIE_COLORS.length]}}/>{c.name}</span>)}</div>}
           </div>
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="card p-5">
+          <div className="card p-4 sm:p-5 min-w-0">
             <h3 className="font-semibold">This week&apos;s spending</h3>
             {weekly.every(w=>w.spent===0) ? <div className="py-8 text-center text-sm text-[var(--muted)]">Nothing spent in the last 7 days.</div> : (
               <div className="h-44 mt-3"><ResponsiveContainer width="100%" height="100%"><LineChart data={weekly}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="label" tick={{fontSize:11}}/><YAxis tick={{fontSize:11}} width={44}/><Tooltip formatter={(v:any)=>mask(formatMoneyMinor(Math.round(Number(v)*100), currency, locale))}/><Line type="monotone" dataKey="spent" stroke="#6E9CF6" strokeWidth={2} dot={{r:3}}/></LineChart></ResponsiveContainer></div>)}
           </div>
-          <div className="card p-5">
+          <div className="card p-4 sm:p-5 min-w-0">
             <div className="flex items-center justify-between"><h3 className="font-semibold">Budgets</h3><button className="btn btn-ghost btn-sm" onClick={()=>openModule("budgets")}>Open budgets <ChevronRight size={14}/></button></div>
             {monthBudgets.length === 0 ? <div className="py-8 text-center text-sm text-[var(--muted)]">No budgets for {today.toLocaleDateString("en-US",{month:"long"})} yet. <button className="underline" onClick={()=>openModule("budgets")}>Create one</button></div> : (
               <div className="mt-3 space-y-3">{monthBudgets.slice(0,5).map(b => { const pct = b.limitMinor ? Math.min(100, Math.round(b.spentMinor/b.limitMinor*100)) : 0; return (
@@ -217,7 +215,7 @@ export function TodayView() {
     ),
     shopping: () => (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="card p-5">
+        <div className="card p-4 sm:p-5 min-w-0">
           <div className="flex items-center justify-between"><h3 className="font-semibold">Shopping list</h3><button className="btn btn-ghost btn-sm" onClick={()=>openModule("shopping")}>Open list <ChevronRight size={14}/></button></div>
           <form className="flex gap-2 mt-3" onSubmit={async e=>{e.preventDefault(); if(!quickItem.trim())return; await createShoppingItem({name:quickItem.trim(), category:"Groceries"}); setQuickItem("");}}>
             <input aria-label="Quick add shopping item" className="input flex-1" value={quickItem} onChange={e=>setQuickItem(e.target.value)} placeholder="Quick add — e.g. Milk"/>
@@ -228,7 +226,7 @@ export function TodayView() {
             {activeShopping.map(s => <label key={s.id} className="flex items-center gap-3 py-3 cursor-pointer"><input type="checkbox" checked={s.bought} onChange={()=>toggleShoppingItem(s.id)} className="sr-only"/><span className="text-[var(--muted)]"><Circle size={20}/></span><span className="flex-1 text-[15px] truncate">{s.name}{s.quantity? <span className="text-[var(--muted)]"> · {s.quantity} {s.unit??""}</span>:""}</span>{s.priceMinor!=null && <span className="text-xs text-[var(--muted)] tabular-nums">{money(s.priceMinor)}</span>}{(members.find(m=>s.assigneeId===m.id)) && <span className="h-6 w-6 rounded-full flex items-center justify-center text-white text-[9px] font-bold flex-none" style={{backgroundColor:members.find(m=>s.assigneeId===m.id)?.color}}>{members.find(m=>s.assigneeId===m.id)?.initials}</span>}</label>)}
           </div>
         </div>
-        <div className="card p-5">
+        <div className="card p-4 sm:p-5 min-w-0">
           <div className="flex items-center justify-between"><h3 className="font-semibold">Pantry watch</h3><button className="btn btn-ghost btn-sm" onClick={()=>openModule("inventory")}>Inventory <ChevronRight size={14}/></button></div>
           {lowStock.length===0 && expiring.length===0 ? <p className="py-6 text-center text-sm text-[var(--muted)]">Everything is stocked and in date.</p> : <div className="mt-3 space-y-2">
             {lowStock.map(i => <p key={i.id} className="text-sm flex items-center justify-between gap-2"><span className="truncate"><span className="text-amber-700 font-medium">Low stock:</span> {i.name} <span className="text-[var(--muted)]">({i.quantity} {i.unit} left)</span></span></p>)}
@@ -239,7 +237,7 @@ export function TodayView() {
       </div>
     ),
     savings: () => (
-      <div className="card p-5">
+      <div className="card p-4 sm:p-5 min-w-0">
         <div className="flex items-center justify-between"><h3 className="font-semibold">Savings goals</h3><button className="btn btn-ghost btn-sm" onClick={()=>openModule("plan")}>Open savings <ChevronRight size={14}/></button></div>
         {activeSavings.length===0 ? <p className="py-6 text-center text-sm text-[var(--muted)]">No savings goals yet — set a target in Savings.</p> : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3">{activeSavings.slice(0,4).map(s => { const pct = s.targetMinor?Math.min(100,Math.round(s.currentMinor/s.targetMinor*100)):0; return (
@@ -253,7 +251,7 @@ export function TodayView() {
       const upcomingMaint = maintenance.filter(m=>!m.deletedAt && (m.nextServiceDate||m.warrantyExpiry)).slice(0,4);
       const empty = !upcomingTrips.length && !upcomingTickets.length && !upcomingPkgs.length && !upcomingMaint.length;
       return (
-      <div className="card p-5">
+      <div className="card p-4 sm:p-5 min-w-0">
         <h3 className="font-semibold mb-3">Coming up</h3>
         {empty ? <p className="py-4 text-center text-sm text-[var(--muted)]">No trips, deliveries, tickets or maintenance coming up.</p> : <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {upcomingTrips.map(t=><button key={t.id} onClick={()=>openModule("trips")} className="text-left rounded-2xl border border-[var(--line)] p-4 hover:shadow-float transition-shadow"><span className="flex items-center gap-2 text-sm font-medium"><Plane size={16}/><span className="truncate">{t.name}</span></span><span className="block text-xs text-[var(--muted)] mt-1">{t.destination} · {t.startDate}</span></button>)}
@@ -263,7 +261,7 @@ export function TodayView() {
         </div>}
       </div> ); },
     activity: () => (
-      <div className="card p-5">
+      <div className="card p-4 sm:p-5 min-w-0">
         <div className="flex items-center justify-between"><h3 className="font-semibold">Recent activity</h3><button className="btn btn-ghost btn-sm" onClick={()=>openModule("activity")}>View all <ChevronRight size={14}/></button></div>
         {activity.length===0 ? <p className="py-6 text-center text-sm text-[var(--muted)]">No activity yet — actions you take around the house will appear here.</p> : (
           <div className="mt-3 divide-y divide-[var(--line)]">{activity.slice(0,8).map((a:any)=><button key={a.id} onClick={()=>{ setSearch(""); useAppStore.getState().setActiveView("house"); }} className="w-full text-left py-3 flex items-start justify-between gap-3"><span className="min-w-0"><span className="block text-sm font-medium truncate">{a.summary}</span><span className="block text-xs text-[var(--muted)] truncate">{a.actorName? `${a.actorName} · `:""}{new Date(a.createdAt).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}</span></span><ChevronRight size={15} className="flex-none text-[var(--muted)] mt-1"/></button>)}</div>)}
@@ -271,7 +269,7 @@ export function TodayView() {
     ),
   };
 
-  if (loading) return <div className="space-y-4" aria-busy="true">{[1,2,3].map(i=><div key={i} className="card p-6 h-28 animate-pulse bg-black/5"/>)}</div>;
+  if (loading) return <LoadingState />;
 
   return (
     <div className="space-y-6">
@@ -283,15 +281,15 @@ export function TodayView() {
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <div role="group" aria-label="Filter by household member" className="flex items-center gap-1 bg-white/70 dark:bg-white/10 border border-[var(--line)] rounded-full p-1 overflow-x-auto no-scrollbar max-w-full">
-            <button onClick={() => setSelectedMemberId("all")} aria-pressed={selectedMemberId==="all"} className={cn("h-9 min-w-9 px-3 rounded-full text-xs font-bold inline-flex items-center justify-center", selectedMemberId==="all" ? "bg-[var(--accent)] text-[var(--accent-contrast)]" : "text-[var(--muted)]")}>Everyone</button>
-            {members.map(m => <button key={m.id} onClick={() => setSelectedMemberId(m.id)} aria-pressed={selectedMemberId===m.id} title={m.name} aria-label={`Show ${m.name}`} className={cn("h-9 min-w-9 px-2 rounded-full text-xs font-bold inline-flex items-center justify-center", selectedMemberId===m.id ? "bg-[var(--accent)] text-[var(--accent-contrast)]" : "")} style={selectedMemberId!==m.id ? {color:m.color} : undefined}>{m.initials}</button>)}
+            <button onClick={() => setSelectedMemberId("all")} aria-pressed={selectedMemberId==="all"} className={cn("h-11 min-w-11 px-3 rounded-full text-xs font-bold inline-flex items-center justify-center flex-none", selectedMemberId==="all" ? "bg-[var(--accent)] text-[var(--accent-contrast)]" : "text-[var(--muted)]")}>Everyone</button>
+            {members.map(m => <button key={m.id} onClick={() => setSelectedMemberId(m.id)} aria-pressed={selectedMemberId===m.id} title={m.name} aria-label={`Show ${m.name}`} className={cn("h-11 min-w-11 px-2 rounded-full text-xs font-bold inline-flex items-center justify-center flex-none", selectedMemberId===m.id ? "bg-[var(--accent)] text-[var(--accent-contrast)]" : "")} style={selectedMemberId!==m.id ? {color:m.color} : undefined}>{m.initials}</button>)}
           </div>
           <Button variant="primary" onPress={() => openModal({ type: "event", defaultDate: todayStr })}><Plus size={16}/> Add event</Button>
         </div>
       </div>
 
       <div className="flex items-center gap-2 flex-wrap">
-        <label className="flex items-center gap-2 flex-1 min-w-[220px] max-w-md card px-3 py-2"><Search size={16} className="text-[var(--muted)] flex-none"/><input aria-label="Search household" className="bg-transparent outline-none flex-1 text-sm min-w-0" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search chores, bills, recipes, trips…"/>{search && <button aria-label="Clear search" onClick={()=>setSearch("")}><X size={15}/></button>}</label>
+        <div className="relative basis-full sm:basis-auto sm:flex-1 min-w-0 sm:min-w-[220px] max-w-md"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none"/><input aria-label="Search household" className="input !pl-10 !pr-11 w-full" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search chores, bills, recipes, trips…"/>{search && <button type="button" aria-label="Clear search" className="absolute right-1 top-1/2 -translate-y-1/2 h-11 w-11 inline-flex items-center justify-center" onClick={()=>setSearch("")}><X size={15}/></button>}</div>
         <button className="btn btn-secondary btn-sm" onClick={()=>setCustomizing(v=>!v)} aria-expanded={customizing}><Settings2 size={15}/> Customize dashboard</button>
       </div>
       {search.trim() && <SearchResults query={search.trim()}/>}
@@ -310,7 +308,7 @@ export function TodayView() {
           <div className="flex-1 min-w-0">
             <h3 className="font-semibold text-lg display-serif">Ask your household assistant</h3>
             <p className="mt-1 text-sm text-[var(--muted)]">Try a natural command — it creates real records, locally and free.</p>
-            <div className="mt-3 flex flex-wrap gap-2">{["Add milk to shopping", "Log 250 for coffee", "What's due this week?"].map(s => <button key={s} className="px-3 py-1.5 rounded-full bg-white/70 dark:bg-white/10 border border-[var(--line)] text-xs font-medium" onClick={() => setComposerDraft(s)}>{s}</button>)}</div>
+            <div className="mt-3 flex flex-wrap gap-2">{["Add milk to shopping", "Log 250 for coffee", "What's due this week?"].map(s => <button key={s} className="px-3 py-1.5 min-h-[44px] inline-flex items-center rounded-full bg-white/70 dark:bg-white/10 border border-[var(--line)] text-xs font-medium" onClick={() => setComposerDraft(s)}>{s}</button>)}</div>
           </div>
         </div>
       </div>
@@ -366,7 +364,7 @@ function SearchResults({ query }: { query: string }) {
     ...recipes.filter(c=>!c.deletedAt && c.ingredients.some(i=>i.name.toLowerCase().includes(q))).map(c=>({label:"Recipe ingredient", title:c.title, sub:"Ingredient match", module:"recipes" as any})),
   ].slice(0, 12);
   return (
-    <div className="card p-5" role="region" aria-label={`Search results for ${query}`}>
+    <div className="card p-4 sm:p-5 min-w-0" role="region" aria-label={`Search results for ${query}`}>
       <h3 className="font-semibold text-sm">Results for “{query}”</h3>
       {results.length===0 ? <p className="text-sm text-[var(--muted)] mt-2">No matches anywhere in the household.</p> : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">{results.map((r,i)=><button key={i} onClick={()=>{ if(r.module==="calendar") setActiveView("calendar"); else openModule(r.module); }} className="text-left rounded-2xl border border-[var(--line)] px-4 py-3 hover:shadow-float transition-shadow"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--muted)]">{r.label}</span><span className="block font-medium truncate">{r.title}</span><span className="block text-xs text-[var(--muted)] truncate">{r.sub}</span></button>)}</div>)}

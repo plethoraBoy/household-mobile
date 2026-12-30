@@ -69,11 +69,11 @@ export function InventoryModule() {
       <form onSubmit={submit} className="card p-5 space-y-4">
         <h3 className="font-semibold">Add pantry item</h3>
         <Field label="Item name"><Input aria-label="Item name" value={name} onChange={e=>setName(e.target.value)} required placeholder="e.g. Rice" className="input" /></Field>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
           <Field label="Category"><Input aria-label="Category" value={category} onChange={e=>setCategory(e.target.value)} className="input" /></Field>
           <Field label="Location"><Input aria-label="Location" value={location} onChange={e=>setLocation(e.target.value)} placeholder="Cupboard 2" className="input" /></Field>
         </div>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-3">
           <Field label="Quantity"><Input aria-label="Quantity" type="number" min="0" step="any" value={quantity} onChange={e=>setQuantity(e.target.value)} placeholder="0" className="input" /></Field>
           <Field label="Unit"><Input aria-label="Unit" value={unit} onChange={e=>setUnit(e.target.value)} className="input" /></Field>
           <Field label="Alert below"><Input aria-label="Alert below" type="number" min="0" step="any" value={minStock} onChange={e=>setMinStock(e.target.value)} placeholder="0" className="input" /></Field>
@@ -185,11 +185,11 @@ export function MaintenanceModule() {
       <form onSubmit={submit} className="card p-5 space-y-4">
         <h3 className="font-semibold">Add appliance or asset</h3>
         <Field label="Asset name"><Input aria-label="Asset name" value={name} onChange={e=>setName(e.target.value)} required placeholder="e.g. Washing machine" className="input" /></Field>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
           <Field label="Category"><Input aria-label="Category" value={category} onChange={e=>setCategory(e.target.value)} className="input" /></Field>
           <Field label="Brand"><Input aria-label="Brand" value={brand} onChange={e=>setBrand(e.target.value)} className="input" /></Field>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
           <Field label="Warranty until"><Input aria-label="Warranty until" type="date" value={warrantyExpiry} onChange={e=>setWarrantyExpiry(e.target.value)} className="input" /></Field>
           <Field label="Next service"><Input aria-label="Next service" type="date" value={nextServiceDate} onChange={e=>setNextServiceDate(e.target.value)} className="input" /></Field>
         </div>
@@ -249,7 +249,7 @@ export function DocumentsModule() {
         <h3 className="font-semibold">Store a document</h3>
         <p className="text-sm text-[var(--muted)]">PDF, image, text or CSV up to 5 MB. Files stay on this device and are included in your encrypted backup.</p>
         <Field label="Name"><Input aria-label="Document name" value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Warranty card" className="input" /></Field>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
           <Field label="Category"><Input aria-label="Document category" value={category} onChange={e=>setCategory(e.target.value)} className="input" /></Field>
           <Field label="Expiry (optional)"><Input aria-label="Document expiry" type="date" value={expiryDate} onChange={e=>setExpiryDate(e.target.value)} className="input" /></Field>
         </div>
