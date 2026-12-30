@@ -5,7 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, DEFAULT_HOUSEHOLD_ID, getMeta, setMeta, SESSION_KEY } from "@/lib/db";
 import { useAppStore, type ModuleId } from "@/store/useAppStore";
 import { createEvent, updateEvent, deleteEvent, createChore, createShoppingItem, createNote, createTransaction, createBill, createTrip, createRecipe, updateRecipe, deleteRecipe, savePreferences, getPreferences, resetDemoData } from "@/lib/services";
-import { ModuleSelector } from "@/lib/modules";
+import { ModuleSelector, MODULES } from "@/lib/modules";
 import { exportBackup, importBackup } from "@/lib/backup";
 import { simulateSync } from "@/lib/sync";
 import { X } from "lucide-react";
@@ -268,6 +268,64 @@ function SettingsModal() {
         <button className={cn("px-4 py-2 rounded-full text-sm font-semibold border", prefs.notifications?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")} onClick={()=>{ const v=!prefs.notifications; setPrefs({...prefs, notifications:v}); savePreferences({notifications:v}); }}>{prefs.notifications?"On":"Off"}</button>
       </div>
     </div>
+    <div className="border-t border-[var(--line)] pt-4 space-y-3">
+      <p className="text-sm font-semibold">Bottom bar</p>
+      <p className="text-xs text-[var(--muted)]">Pick what shows in your mobile bottom bar (icons only). “Custom” uses your chosen custom module.</p>
+      <div className="flex flex-wrap gap-2">
+        {((prefs.bottomNavItems && prefs.bottomNavItems.length ? prefs.bottomNavItems : ["today","calendar","house","custom","more"]) as string[]).map((id, idx, arr) => (
+          <span key={`${id}-${idx}`} className="inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface-2)] px-2 py-1 text-xs">
+            <span className="font-medium">{id === "today" ? "Today" : id === "house" ? "House" : id === "more" ? "More" : id === "custom" ? `Custom (${(MODULES.find(m=>m.id===(prefs.customNav as any))?.label) || "Pick"})` : (MODULES.find(m=>m.id===(id as any))?.label || id)}</span>
+            <button type="button" className="px-1 text-[var(--muted)]" aria-label={`Move ${id} left`} disabled={idx===0} onClick={()=>{ const next=[...arr]; [next[idx-1],next[idx]]=[next[idx],next[idx-1]]; setPrefs({...prefs, bottomNavItems: next as any}); savePreferences({bottomNavItems: next as any}); }}>←</button>
+            <button type="button" className="px-1 text-[var(--muted)]" aria-label={`Move ${id} right`} disabled={idx===arr.length-1} onClick={()=>{ const next=[...arr]; [next[idx+1],next[idx]]=[next[idx],next[idx+1]]; setPrefs({...prefs, bottomNavItems: next as any}); savePreferences({bottomNavItems: next as any}); }}>→</button>
+            <button type="button" className="px-1 text-red-600" aria-label={`Remove ${id}`} disabled={arr.length<=2} onClick={()=>{ const next=arr.filter((_,i)=>i!==idx); setPrefs({...prefs, bottomNavItems: next as any}); savePreferences({bottomNavItems: next as any}); }}>×</button>
+          </span>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2 items-center">
+        <select id="bottom-nav-add" className="input !w-auto" defaultValue="">
+          <option value="">Add tab…</option>
+          <option value="today">Today</option>
+          <option value="calendar">Calendar</option>
+          <option value="house">House</option>
+          <option value="custom">Custom slot</option>
+          <option value="more">More</option>
+          {MODULES.filter(m=>m.id!=="none").map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
+        </select>
+        <button className="btn btn-secondary btn-sm" onClick={()=>{
+          const sel = document.getElementById("bottom-nav-add") as HTMLSelectElement | null;
+          const val = sel?.value; if(!val) return;
+          const cur = (prefs.bottomNavItems && prefs.bottomNavItems.length ? prefs.bottomNavItems : ["today","calendar","house","custom","more"]) as string[];
+          if (cur.includes(val)) { alert("That tab is already in your bottom bar."); return; }
+          if (cur.length >= 6) { alert("You can have up to 6 bottom bar tabs."); return; }
+          const next=[...cur, val];
+          setPrefs({...prefs, bottomNavItems: next as any}); savePreferences({bottomNavItems: next as any});
+          if(sel) sel.value="";
+        }}>Add</button>
+        <button className="btn btn-ghost btn-sm" onClick={()=>{ const next=["today","calendar","house","custom","more"]; setPrefs({...prefs, bottomNavItems: next as any}); savePreferences({bottomNavItems: next as any}); }}>Reset default</button>
+      </div>
+      <div>
+        <Label>Custom slot module</Label>
+        <select className="input !w-auto" value={prefs.customNav} onChange={e=>{ const customNav=e.target.value as any; setPrefs({...prefs, customNav}); savePreferences({customNav}); }}>
+          <option value="none">None (pick in app)</option>
+          {MODULES.filter(m=>m.id!=="none").map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
+        </select>
+      </div>
+    </div>
+
+    <div className="border-t border-[var(--line)] pt-4 space-y-3">
+      <p className="text-sm font-semibold">Theme designer</p>
+      <p className="text-xs text-[var(--muted)]">Choose an accent color. It applies to buttons, active tabs, and highlights.</p>
+      <div className="flex flex-wrap gap-2">
+        {["#D97757","#256B3A","#3B82A8","#A34747","#885A2C","#6F7680","#1F6A5A","#7A5EA8"].map(color => (
+          <button key={color} type="button" aria-label={`Set accent ${color}`} onClick={()=>{ setPrefs({...prefs, accentColor: color}); savePreferences({accentColor: color}); }} className={cn("h-9 w-9 rounded-full border-2", (prefs.accentColor||"#D97757").toLowerCase()===color.toLowerCase()?"border-[var(--ink)]":"border-transparent")} style={{ backgroundColor: color }} />
+        ))}
+        <label className="inline-flex items-center gap-2 text-xs text-[var(--muted)] ml-1">
+          <span>Custom</span>
+          <input type="color" value={prefs.accentColor || "#D97757"} onChange={e=>{ const accentColor=e.target.value; setPrefs({...prefs, accentColor}); savePreferences({accentColor}); }} className="h-9 w-10 rounded border border-[var(--line)] bg-transparent" />
+        </label>
+      </div>
+    </div>
+
     <div className="border-t border-[var(--line)] pt-4 space-y-2">
       <p className="text-sm font-semibold">Account & data</p>
       <div className="flex flex-wrap gap-2">

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -104,7 +104,7 @@ export function AppShell() {
   useEffect(() => {
     if (!ready) return;
     savePreferences(prefs).catch(() => {});
-    applyTheme(prefs.theme);
+    applyTheme(prefs.theme, prefs.accentColor);
   }, [prefs, ready]);
 
   const customDef = MODULE_MAP[prefs.customNav as ModuleId];
@@ -249,15 +249,20 @@ export function AppShell() {
       {/* Floating mobile bottom navigation */}
       <nav aria-label="Primary mobile" className="md:hidden fixed inset-x-3 z-40" style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}>
         <div className="glass rounded-full p-1.5 flex gap-1 shadow-float">
-          <LongPressNavButton hideLabel label="Today" icon={<Sun size={20} />} active={activeView === "today"} onActivate={() => setActiveView("today")} />
-          {prefs.customNav !== "calendar" && <LongPressNavButton hideLabel label="Calendar" icon={<CalendarDays size={20} />} active={activeView === "calendar"} onActivate={() => setActiveView("calendar")} />}
-          <LongPressNavButton hideLabel label="House" icon={<House size={20} />} active={activeView === "house"} onActivate={() => setActiveView("house")} />
-          {prefs.customNav === "none" ? (
-            <LongPressNavButton hideLabel label="Custom" icon={<LayoutGrid size={20} />} active={false} onActivate={() => openModal({ type: "customTab" })} onLongPress={() => openModal({ type: "customTab" })} />
-          ) : (
-            <LongPressNavButton hideLabel label={customLabel} icon={customDef ? (() => { const I = customDef.icon; return <I size={20} />; })() : <LayoutGrid size={20} />} active={activeView === "custom" || (prefs.customNav === "calendar" && activeView === "calendar")} onActivate={onCustomTabActivate} onLongPress={() => openModal({ type: "customTab" })} />
-          )}
-          <LongPressNavButton hideLabel label="More" icon={<Menu size={20} />} active={activeView === "more"} onActivate={() => setActiveView("more")} />
+          {((prefs.bottomNavItems && prefs.bottomNavItems.length ? prefs.bottomNavItems : ["today","calendar","house","custom","more"]) as string[]).slice(0, 6).map((id, idx) => {
+            if (id === "today") return <LongPressNavButton key={`${id}-${idx}`} hideLabel label="Today" icon={<Sun size={20} />} active={activeView === "today"} onActivate={() => setActiveView("today")} />;
+            if (id === "calendar") return <LongPressNavButton key={`${id}-${idx}`} hideLabel label="Calendar" icon={<CalendarDays size={20} />} active={activeView === "calendar"} onActivate={() => setActiveView("calendar")} />;
+            if (id === "house") return <LongPressNavButton key={`${id}-${idx}`} hideLabel label="House" icon={<House size={20} />} active={activeView === "house"} onActivate={() => setActiveView("house")} />;
+            if (id === "more") return <LongPressNavButton key={`${id}-${idx}`} hideLabel label="More" icon={<Menu size={20} />} active={activeView === "more"} onActivate={() => setActiveView("more")} />;
+            if (id === "custom") {
+              if (prefs.customNav === "none") return <LongPressNavButton key={`${id}-${idx}`} hideLabel label="Custom" icon={<LayoutGrid size={20} />} active={false} onActivate={() => openModal({ type: "customTab" })} onLongPress={() => openModal({ type: "customTab" })} />;
+              return <LongPressNavButton key={`${id}-${idx}`} hideLabel label={customLabel} icon={customDef ? (() => { const I = customDef.icon; return <I size={20} />; })() : <LayoutGrid size={20} />} active={activeView === "custom" || (prefs.customNav === "calendar" && activeView === "calendar")} onActivate={onCustomTabActivate} onLongPress={() => openModal({ type: "customTab" })} />;
+            }
+            const mod = MODULE_MAP[id as ModuleId];
+            if (!mod) return null;
+            const Icon = mod.icon;
+            return <LongPressNavButton key={`${id}-${idx}`} hideLabel label={mod.label} icon={<Icon size={20} />} active={activeModule === id && activeView === "custom"} onActivate={() => openModule(id as ModuleId)} />;
+          })}
         </div>
       </nav>
       <Composer />
@@ -302,10 +307,17 @@ function MoreModulesView() {
   );
 }
 
-function applyTheme(theme: UserPreferences["theme"]) {
+function applyTheme(theme: UserPreferences["theme"], accentColor?: string) {
   const root = document.documentElement;
   const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
   const dark = theme === "dark" || (theme === "system" && prefersDark);
   root.classList.toggle("dark", dark);
   document.body.classList.toggle("dark", dark);
+  if (accentColor && /^#([0-9a-fA-F]{6})$/.test(accentColor)) {
+    root.style.setProperty("--accent", accentColor);
+    root.style.setProperty("--primary", accentColor);
+  } else {
+    root.style.removeProperty("--accent");
+    root.style.removeProperty("--primary");
+  }
 }

@@ -294,6 +294,8 @@ export type SyncOp = {
   error?: string | null;
 };
 
+export type BottomNavItemId = "today" | "calendar" | "house" | "custom" | "more" | "money" | "bills" | "budgets" | "plan" | "activity" | "chores" | "shopping" | "notes" | "recipes" | "trips" | "tickets" | "packages" | "inventory" | "meals" | "maintenance" | "documents" | "sharing" | "reports" | "habits" | "accounts" | "subscriptions" | "utilities" | "contacts" | "notifications" | "vehicles" | "pets";
+
 export type UserPreferences = {
   customNav: "money" | "bills" | "budgets" | "plan" | "activity" | "calendar" | "chores" | "shopping" | "notes" | "recipes" | "trips" | "tickets" | "packages" | "inventory" | "meals" | "maintenance" | "documents" | "sharing" | "reports" | "habits" | "accounts" | "subscriptions" | "utilities" | "contacts" | "notifications" | "vehicles" | "pets" | "none";
   theme: "light" | "dark" | "system";
@@ -304,6 +306,8 @@ export type UserPreferences = {
   locale: string;
   dashboardWidgets?: string[];
   dashboardOrder?: string[];
+  bottomNavItems?: BottomNavItemId[];
+  accentColor?: string;
 };
 
 export const defaultPreferences: UserPreferences = {
@@ -313,7 +317,9 @@ export const defaultPreferences: UserPreferences = {
   showBalances: true,
   notifications: true,
   quietHours: null,
-  locale: "en-IN"
+  locale: "en-IN",
+  bottomNavItems: ["today", "calendar", "house", "custom", "more"],
+  accentColor: "#D97757"
 };
 
 // Zod schemas for inputs
