@@ -75,10 +75,13 @@ test("demo household is opt-in only, and switching to a real household keeps dem
   await page.getByRole("button", { name: "Settings" }).first().click();
   await expect(page.getByText("Your households")).toBeVisible({ timeout: 20_000 });
   await page.getByLabel("New household name").fill("E2E Switched House");
-  await page.getByRole("button", { name: "Create & switch" }).click();
   // The handler creates the household, switches active, then reloads the page.
-  // The greeting is already in the DOM behind the modal, so poll IndexedDB
-  // state instead of racing a reload against the async handler.
+  // Wait for THAT navigation first; otherwise a test-side reload can abort
+  // mid-navigation (net::ERR_ABORTED) depending on machine speed.
+  const handlerReload = page.waitForNavigation({ waitUntil: "load", timeout: 20_000 }).catch(() => null);
+  await page.getByRole("button", { name: "Create & switch" }).click();
+  await handlerReload;
+  await expect(page.getByText(/Good (morning|afternoon|evening)/)).toBeVisible({ timeout: 20_000 });
   const readAll = async <T,>(store: string): Promise<T[]> => {
     try { return await idbAll<T>(page, store); } catch { return []; }
   };
