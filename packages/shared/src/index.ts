@@ -1,7 +1,19 @@
 import { z } from "zod";
 
-export const RoleSchema = z.enum(["owner", "member", "guest"]);
+export const RoleSchema = z.enum(["owner", "admin", "member", "guest"]);
 export type Role = z.infer<typeof RoleSchema>;
+
+export type HouseholdPermission = "manageMembers" | "manageSettings" | "manageMoney" | "deleteHousehold";
+const ROLE_PERMISSIONS: Record<Role, HouseholdPermission[]> = {
+  owner: ["manageMembers", "manageSettings", "manageMoney", "deleteHousehold"],
+  admin: ["manageMembers", "manageSettings", "manageMoney"],
+  member: ["manageMoney"],
+  guest: [],
+};
+export function roleCan(role: Role | string | null | undefined, permission: HouseholdPermission): boolean {
+  if (!role) return false;
+  return (ROLE_PERMISSIONS[role as Role] ?? []).includes(permission);
+}
 
 export const EntityTypeSchema = z.enum([
   "event","chore","shopping_item","note","recipe","transaction","bill","budget","savings_plan","trip","ticket","package","household","member","inventory","meal_plan","maintenance","document","shared_expense","settlement","habit","habit_completion","account","subscription","utility_account","utility_reading","contact","notification","vehicle","pet","pet_care"
@@ -29,6 +41,8 @@ export type Household = {
   timezone: string;
   createdAt: string;
   updatedAt: string;
+  /** True only for the explicitly-created sample household. Absent on legacy/real households. */
+  isDemo?: boolean;
 };
 
 export type Member = {
@@ -115,6 +129,12 @@ export type Transaction = BaseEntity & {
   receiptUrl?: string | null;
   recurring?: string | null;
   billId?: string | null;
+  /** Account this income/expense belongs to (null = unassigned; affects no account balance). */
+  accountId?: string | null;
+  /** Transfers only: destination account. accountId is the source. */
+  toAccountId?: string | null;
+  /** Transfers only: groups the two legs of a move (single-row transfers use their own id). */
+  transferGroupId?: string | null;
 };
 
 export type Bill = BaseEntity & {
@@ -128,6 +148,8 @@ export type Bill = BaseEntity & {
   assigneeId?: string | null;
   notes?: string;
   lastPaidAt?: string | null;
+  /** Account charged when this bill is marked paid (null = unassigned). */
+  accountId?: string | null;
 };
 
 export type Budget = BaseEntity & {
@@ -229,6 +251,9 @@ export type Subscription = BaseEntity & {
   billingCycle: "weekly" | "monthly" | "yearly" | "custom";
   nextRenewalDate: string | null; status: "active" | "cancelled" | "paused";
   category?: string | null; notes?: string | null;
+  /** Account charged on renewal (null = unassigned). */
+  accountId?: string | null;
+  renewalHistory?: { id: string; date: string; amountMinor: number; transactionId?: string | null }[];
 };
 export type UtilityAccount = BaseEntity & {
   kind: "electricity" | "water" | "gas" | "internet" | "other";
@@ -292,6 +317,10 @@ export type SyncOp = {
   retryCount: number;
   status: SyncStatus;
   error?: string | null;
+  /** Exponential-backoff gate: do not retry before this ISO time. */
+  nextRetryAt?: string | null;
+  /** Server-assigned monotonic sequence for cursor-based pull. */
+  serverSeq?: number;
 };
 
 export type BottomNavItemId = "today" | "calendar" | "house" | "custom" | "more" | "money" | "bills" | "budgets" | "plan" | "activity" | "chores" | "shopping" | "notes" | "recipes" | "trips" | "tickets" | "packages" | "inventory" | "meals" | "maintenance" | "documents" | "sharing" | "reports" | "habits" | "accounts" | "subscriptions" | "utilities" | "contacts" | "notifications" | "vehicles" | "pets";
@@ -429,13 +458,18 @@ export const createTransactionSchemaStrict = z.object({
   description: trimmed(200), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Please enter a valid date"),
   memberId: z.string().nullable().optional(), paymentMethod: z.string().trim().max(60).optional(),
   billId: z.string().nullable().optional(), splitMemberIds: z.array(z.string()).optional(),
-}).refine(v => !Number.isNaN(Date.parse(v.date)), { message: "Please enter a valid date", path: ["date"] });
+  accountId: z.string().trim().min(1).max(64).nullable().optional(),
+  toAccountId: z.string().trim().min(1).max(64).nullable().optional(),
+}).refine(v => !Number.isNaN(Date.parse(v.date)), { message: "Please enter a valid date", path: ["date"] })
+  .refine(v => v.type !== "transfer" || (v.accountId && v.toAccountId && v.accountId !== v.toAccountId), { message: "A transfer needs two different accounts", path: ["toAccountId"] })
+  .refine(v => v.type === "transfer" || !v.toAccountId, { message: "A destination account is only for transfers", path: ["toAccountId"] });
 
 export const createBillSchemaStrict = z.object({
   name: trimmed(160), provider: z.string().trim().max(120).optional(), amountMinor,
   currency: currencyCode, dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Please enter a valid due date"),
   recurrence: z.string().trim().max(60).nullable().optional(), assigneeId: z.string().nullable().optional(),
   notes: z.string().trim().max(1000).optional(),
+  accountId: z.string().trim().min(1).max(64).nullable().optional(),
 });
 
 export const createInventorySchemaStrict = z.object({
@@ -499,7 +533,7 @@ export const createSavingsSchemaStrict = z.object({
 
 export const addMemberSchemaStrict = z.object({
   name: trimmed(120), email: z.string().trim().email("Please enter a valid email address").max(200).nullable().optional(),
-  role: z.enum(["owner","member","guest"]).default("member"), color: z.string().trim().max(24).optional(),
+  role: z.enum(["owner","admin","member","guest"]).default("member"), color: z.string().trim().max(24).optional(),
 });
 
 /* ---------- v3 strict schemas ---------- */
@@ -526,6 +560,7 @@ export const createSubscriptionSchemaStrict = z.object({
   billingCycle: z.enum(["weekly","monthly","yearly","custom"]).default("monthly"),
   nextRenewalDate: optionalDate, status: z.enum(["active","cancelled","paused"]).default("active"),
   category: z.string().trim().max(60).nullable().optional(), notes: z.string().trim().max(500).nullable().optional(),
+  accountId: z.string().trim().min(1).max(64).nullable().optional(),
 });
 export const createUtilityAccountSchemaStrict = z.object({
   kind: z.enum(["electricity","water","gas","internet","other"]),
@@ -569,21 +604,31 @@ export const createPetCareSchemaStrict = z.object({
 export function eligibleExpenses<T extends { type: string; deletedAt?: string | null; amountMinor: number; category: string }>(txs: T[]) {
   return txs.filter(t => !t.deletedAt && t.type === "expense");
 }
-export function monthlyTotals(txs: { type: string; deletedAt?: string | null; amountMinor: number; date: string }[], month: string) {
-  const inMonth = txs.filter(t => !t.deletedAt && monthKey(t.date) === month);
+export function monthlyTotals(txs: { type: string; deletedAt?: string | null; amountMinor: number; date: string; currency?: string }[], month: string, currency?: string) {
+  const inMonth = txs.filter(t => !t.deletedAt && monthKey(t.date) === month && (!currency || !t.currency || t.currency === currency));
   return {
     incomeMinor: inMonth.filter(t => t.type === "income").reduce((s, t) => s + t.amountMinor, 0),
     expenseMinor: inMonth.filter(t => t.type === "expense").reduce((s, t) => s + t.amountMinor, 0),
   };
 }
-export function spendByCategory(txs: { type: string; deletedAt?: string | null; amountMinor: number; category: string }[]) {
+export function spendByCategory(txs: { type: string; deletedAt?: string | null; amountMinor: number; category: string; currency?: string }[], currency?: string) {
   const map = new Map<string, number>();
-  for (const t of eligibleExpenses(txs)) map.set(t.category, (map.get(t.category) ?? 0) + t.amountMinor);
+  for (const t of eligibleExpenses(txs)) {
+    if (currency && t.currency && t.currency !== currency) continue;
+    map.set(t.category, (map.get(t.category) ?? 0) + t.amountMinor);
+  }
   return [...map.entries()].map(([category, amountMinor]) => ({ category, amountMinor })).sort((a, b) => b.amountMinor - a.amountMinor);
 }
-export function nextOccurrence(dateStr: string, rule: string | null | undefined): string | null {
+/**
+ * Next occurrence date (YYYY-MM-DD) for a recurrence rule.
+ * When the due date is missing/invalid, falls back to `fallbackDate`
+ * (callers pass today in the household timezone) instead of giving up.
+ */
+export function nextOccurrence(dateStr: string | null | undefined, rule: string | null | undefined, fallbackDate?: string | null): string | null {
   if (!rule) return null;
-  const d = new Date(dateStr + "T00:00:00");
+  const baseStr = dateStr && !Number.isNaN(new Date(dateStr + "T00:00:00").getTime()) ? dateStr : fallbackDate;
+  if (!baseStr) return null;
+  const d = new Date(baseStr + "T00:00:00");
   if (Number.isNaN(d.getTime())) return null;
   const r = rule.toLowerCase();
   if (r.startsWith("daily")) d.setDate(d.getDate() + 1);
@@ -643,10 +688,22 @@ export function habitStreak(habit: Pick<Habit,"schedule"|"targetPerWeek">, compl
   while ((counts.get(k)??0) >= target) { streak++; const d=parseDay(k)!; d.setDate(d.getDate()-7); k=isoDay(d); }
   return streak;
 }
-export function accountBalanceMinor(account: Pick<Account,"openingMinor">, txs: Pick<Transaction,"type"|"amountMinor"|"deletedAt"|"date">[]) {
+export function accountBalanceMinor(account: Pick<Account,"id"|"openingMinor"|"currency">, txs: Pick<Transaction,"type"|"amountMinor"|"deletedAt"|"date"|"currency"|"accountId"|"toAccountId">[]) {
   let bal = account.openingMinor || 0;
-  for (const t of txs) { if (t.deletedAt) continue; if (t.type==="income") bal+=t.amountMinor; else if (t.type==="expense") bal-=t.amountMinor; }
-  return bal; // transfers are inter-account moves without account linkage; excluded here, never double-counted
+  for (const t of txs) {
+    if (t.deletedAt) continue;
+    if (t.currency && account.currency && t.currency !== account.currency) continue;
+    if (t.type === "transfer") {
+      if (t.accountId === account.id) bal -= t.amountMinor;
+      if (t.toAccountId === account.id) bal += t.amountMinor;
+      continue;
+    }
+    // Unassigned income/expenses affect no account — never every account.
+    if (!account.id || t.accountId !== account.id) continue;
+    if (t.type === "income") bal += t.amountMinor;
+    else if (t.type === "expense") bal -= t.amountMinor;
+  }
+  return bal;
 }
 export function nextSubscriptionDate(sub: Pick<Subscription,"billingCycle"|"nextRenewalDate">): string | null {
   if (!sub.nextRenewalDate) return null;
@@ -668,10 +725,62 @@ export function isOverdueDate(dateIso: string | null | undefined, todayIso: stri
 }
 
 export function parseMoneyToMinor(input: string): number | null {
-  if (String(input).trim().startsWith("-")) return null;
-  const n = parseFloat(String(input).replace(/[^0-9.]/g, ""));
+  const raw = String(input).trim();
+  if (raw.startsWith("-")) return null;
+  const cleaned = raw.replace(/[^0-9.]/g, "");
+  // Reject ambiguous input (multiple dots, sub-minor precision) instead of guessing.
+  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
+  const n = parseFloat(cleaned);
   if (!Number.isFinite(n) || n <= 0) return null;
   return Math.round(n * 100);
+}
+
+/** YYYY-MM-DD for `date` in the given IANA timezone (falls back to local time). */
+export function todayKeyInTimezone(timeZone: string | null | undefined, date: Date = new Date()): string {
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timeZone || undefined, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
+    const get = (t: string) => parts.find(p => p.type === t)?.value || "";
+    const y = get("year"), m = get("month"), d = get("day");
+    if (y && m && d) return `${y}-${m}-${d}`;
+  } catch { /* fall through to local */ }
+  const local = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  return `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, "0")}-${String(local.getDate()).padStart(2, "0")}`;
+}
+
+export type EventOccurrence = { start: string; end: string };
+/** Expands a (possibly recurring) event into occurrences overlapping [rangeStartISO, rangeEndISO]. */
+export function expandEventOccurrences(
+  event: Pick<Event, "start" | "end" | "recurrence">,
+  rangeStartISO: string,
+  rangeEndISO: string,
+  maxOccurrences = 366,
+): EventOccurrence[] {
+  const startMs = new Date(event.start).getTime();
+  const endMs = new Date(event.end).getTime();
+  if (Number.isNaN(startMs) || Number.isNaN(endMs)) return [];
+  const duration = Math.max(0, endMs - startMs);
+  const rangeStart = new Date(rangeStartISO).getTime();
+  const rangeEnd = new Date(rangeEndISO).getTime();
+  if (Number.isNaN(rangeStart) || Number.isNaN(rangeEnd)) return [];
+  const out: EventOccurrence[] = [];
+  if (!event.recurrence) {
+    return startMs <= rangeEnd && endMs >= rangeStart ? [{ start: event.start, end: event.end }] : [];
+  }
+  const timePart = event.start.slice(11) || "T00:00:00";
+  let dateStr = event.start.slice(0, 10);
+  let guard = 0;
+  while (guard++ < maxOccurrences * 4) {
+    const occStart = new Date(`${dateStr}${timePart.startsWith("T") ? timePart : "T" + timePart}`).getTime();
+    if (Number.isNaN(occStart)) break;
+    if (occStart > rangeEnd) break;
+    const occEnd = occStart + duration;
+    if (occEnd >= rangeStart) out.push({ start: new Date(occStart).toISOString(), end: new Date(occEnd).toISOString() });
+    if (out.length >= maxOccurrences) break;
+    const next = nextOccurrence(dateStr, event.recurrence);
+    if (!next || next <= dateStr) break;
+    dateStr = next;
+  }
+  return out;
 }
 export function isLowStock(qty: number, min: number) { return min > 0 && qty <= min; }
 export function isExpiringSoon(expiry: string | null | undefined, withinDays = 30) {

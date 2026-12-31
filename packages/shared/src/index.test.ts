@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createEventSchema, formatMoneyMinor, monthKey, habitStreak, accountBalanceMinor, nextSubscriptionDate, utilityUsage, createContactSchemaStrict, createUtilityReadingSchemaStrict, createAccountSchemaStrict, createHabitSchemaStrict } from "./index.ts";
+import { createEventSchema, formatMoneyMinor, monthKey, habitStreak, accountBalanceMinor, nextSubscriptionDate, utilityUsage, createContactSchemaStrict, createUtilityReadingSchemaStrict, createAccountSchemaStrict, createHabitSchemaStrict, roleCan, todayKeyInTimezone, expandEventOccurrences } from "./index.ts";
 
 test("createEventSchema validates required fields", () => {
   const parsed = createEventSchema.safeParse({ title: "Dinner", start: "2026-01-01T18:00:00Z", end: "2026-01-01T19:00:00Z" });
@@ -74,14 +74,22 @@ test("weekly habit streak requires target per week", () => {
   assert.equal(habitStreak({schedule:"weekly", targetPerWeek:2}, comps, "2026-12-29"), 2);
   assert.equal(habitStreak({schedule:"weekly", targetPerWeek:3}, comps, "2026-12-29"), 0);
 });
-test("account balance = opening + income - expenses, transfers/deleted excluded", () => {
-  const bal = accountBalanceMinor({openingMinor:1000}, [
-    {type:"income", amountMinor:500, date:"2026-12-01"} as any,
-    {type:"expense", amountMinor:300, date:"2026-12-02"} as any,
-    {type:"transfer", amountMinor:999, date:"2026-12-03"} as any,
-    {type:"expense", amountMinor:999, date:"2026-12-03", deletedAt:"x"} as any,
+test("account balance is account-scoped: opening + assigned income - assigned expenses; other/unassigned/cross-currency excluded", () => {
+  const bal = accountBalanceMinor({id:"acc_a", openingMinor:1000, currency:"INR"}, [
+    {type:"income", amountMinor:500, date:"2026-12-01", accountId:"acc_a", currency:"INR"} as any,
+    {type:"expense", amountMinor:300, date:"2026-12-02", accountId:"acc_a", currency:"INR"} as any,
+    {type:"expense", amountMinor:999, date:"2026-12-02", accountId:"acc_b", currency:"INR"} as any,
+    {type:"expense", amountMinor:777, date:"2026-12-02", currency:"INR"} as any,
+    {type:"income", amountMinor:555, date:"2026-12-02", accountId:"acc_a", currency:"USD"} as any,
+    {type:"expense", amountMinor:999, date:"2026-12-03", accountId:"acc_a", currency:"INR", deletedAt:"x"} as any,
   ]);
   assert.equal(bal, 1200);
+});
+test("account balance applies transfers to source and destination only", () => {
+  const txs = [{type:"transfer", amountMinor:400, date:"2026-12-01", accountId:"acc_a", toAccountId:"acc_b", currency:"INR"} as any];
+  assert.equal(accountBalanceMinor({id:"acc_a", openingMinor:1000, currency:"INR"}, txs), 600);
+  assert.equal(accountBalanceMinor({id:"acc_b", openingMinor:100, currency:"INR"}, txs), 500);
+  assert.equal(accountBalanceMinor({id:"acc_c", openingMinor:50, currency:"INR"}, txs), 50);
 });
 test("subscription next date advances monthly with clamping", () => {
   assert.equal(nextSubscriptionDate({billingCycle:"monthly", nextRenewalDate:"2026-01-31"}), "2026-02-28");
@@ -91,6 +99,53 @@ test("utility usage delta from last two readings", () => {
   const u = utilityUsage([{date:"2026-11-01", value:100},{date:"2026-12-01", value:135.5}]);
   assert.equal(u.delta, 35.5);
   assert.equal(utilityUsage([{date:"2026-12-01", value:10}]).delta, null);
+});
+test("role permissions: owner all, admin cannot delete household, member money only, guest none", () => {
+  assert.equal(roleCan("owner", "deleteHousehold"), true);
+  assert.equal(roleCan("admin", "manageMembers"), true);
+  assert.equal(roleCan("admin", "deleteHousehold"), false);
+  assert.equal(roleCan("member", "manageMoney"), true);
+  assert.equal(roleCan("member", "manageSettings"), false);
+  assert.equal(roleCan("guest", "manageMoney"), false);
+  assert.equal(roleCan(undefined, "manageMoney"), false);
+});
+test("nextOccurrence falls back when due date is null/invalid", () => {
+  assert.equal(nextOccurrence(null, "weekly", "2026-01-01"), "2026-01-08");
+  assert.equal(nextOccurrence("not-a-date", "monthly", "2026-01-31"), "2026-02-28");
+  assert.equal(nextOccurrence(null, "daily"), null);
+});
+test("monthlyTotals filters by currency when provided", () => {
+  const totals = monthlyTotals([
+    { type: "income", amountMinor: 10000, date: "2026-01-05", currency: "INR" },
+    { type: "income", amountMinor: 9999, date: "2026-01-05", currency: "USD" },
+  ] as any, "2026-01", "INR");
+  assert.deepEqual(totals, { incomeMinor: 10000, expenseMinor: 0 });
+});
+test("parseMoneyToMinor rejects ambiguous input", () => {
+  assert.equal(parseMoneyToMinor("₹1,250.50"), 125050);
+  assert.equal(parseMoneyToMinor("1.2.3"), null);
+  assert.equal(parseMoneyToMinor("12.345"), null);
+  assert.equal(parseMoneyToMinor("0"), null);
+});
+test("todayKeyInTimezone respects the household timezone", () => {
+  // 2026-01-01T20:00Z is already 2026-01-02 in Asia/Kolkata (+05:30)
+  assert.equal(todayKeyInTimezone("Asia/Kolkata", new Date("2026-01-01T20:00:00Z")), "2026-01-02");
+  assert.equal(todayKeyInTimezone("UTC", new Date("2026-01-01T20:00:00Z")), "2026-01-01");
+});
+test("expandEventOccurrences expands weekly recurrence inside range only", () => {
+  const occ = expandEventOccurrences({ start: "2026-01-05T09:00:00", end: "2026-01-05T10:00:00", recurrence: "weekly" }, "2026-01-01T00:00:00Z", "2026-01-31T23:59:59Z");
+  assert.equal(occ.length, 4);
+  assert.match(occ[0].start, /^2026-01-05T/);
+  const once = expandEventOccurrences({ start: "2026-01-05T09:00:00", end: "2026-01-05T10:00:00", recurrence: null }, "2026-02-01T00:00:00Z", "2026-02-28T23:59:59Z");
+  assert.equal(once.length, 0);
+});
+test("transfer schema requires two different accounts; expense forbids destination", () => {
+  const base = { amountMinor: 1000, currency: "INR", category: "Move", description: "Move money", date: "2026-01-01" };
+  assert.equal(createTransactionSchemaStrict.safeParse({ ...base, type: "transfer", accountId: "a", toAccountId: "a" }).success, false);
+  assert.equal(createTransactionSchemaStrict.safeParse({ ...base, type: "transfer", accountId: "a" }).success, false);
+  assert.equal(createTransactionSchemaStrict.safeParse({ ...base, type: "transfer", accountId: "a", toAccountId: "b" }).success, true);
+  assert.equal(createTransactionSchemaStrict.safeParse({ ...base, type: "expense", accountId: "a", toAccountId: "b" }).success, false);
+  assert.equal(createTransactionSchemaStrict.safeParse({ ...base, type: "expense", accountId: "a" }).success, true);
 });
 test("v3 schemas reject bad phone, negative reading, fractional account opening", () => {
   assert.equal(createContactSchemaStrict.safeParse({name:"Sam", phone:"abc"}).success, false);
