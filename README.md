@@ -18,14 +18,14 @@ Everything below is available to everyone for free — there are no premium feat
 A fixed floating bottom nav (Today, Calendar, House, Custom/More) with Lucide icons sits above the safe-area inset on every main module. Long-press the custom tab to change it; it never overlaps the assistant composer.
 
 - **Next.js web app** (`apps/web`) with warm, frosted-card UI matching the reference direction (light + dark theme, responsive).
-- **Onboarding wizard** (dark obsidian/amber flow): Profile & House Identity, Monthly Money Setup, Chores Picker, Shopping List Picker, Tab Customizer, Summary/Ready screen. First-time shows wizard; returning users skip to Today. “Re-run setup / Edit House” in Settings.
+- **Onboarding wizard** (dark obsidian/amber flow): Profile & House Identity (incl. timezone + optional members), Monthly Money Setup (income is logged as a real transaction; rent becomes a recurring bill), Chores Picker, Shopping List Picker, Tab Customizer, Summary/Ready screen with reminders toggle. First run creates a **real, empty household** — demo data is never seeded implicitly; the Maple Street sample is available only via the explicit "Explore sample household" option and stays fully separate. Settings supports multiple households (switch/create/delete) and a demo-only reset that cannot touch real data. “Re-run setup / Edit House” in Settings.
 - **Core screens:** Today, Calendar, House, Board (Kanban, local-first), module screens (Money, Bills, Budgets, Savings Plans, Chores, Shopping, Notes, Recipes, Trips, Tickets, Packages, Activity).
 - **Real local persistence:** IndexedDB (Dexie) with repository/service layer, sync queue, activity log.
 - **Local-first behavior:** works without Google login/cloud. Mutations persist locally and enqueue sync ops.
 - **Board UI fallback:** drag-and-drop columns (Inbox/Scheduled/In Progress/Waiting/Bills Due/Done) updating real records.
 - **Encrypted backup/export/import:** AES-256-GCM + PBKDF2-SHA256 passphrase-derived key, versioned `.backup` envelope.
 - **AI composer:** persistent bottom composer with deterministic local intent parsing (events, chores, shopping, bills, expenses, notes, queries). No usage quota or limit. BYOK/provider hooks documented.
-- **API service** (`apps/api`): health, auth status/placeholders, sync push/pull endpoints (demo in-memory store), AI endpoint placeholder.
+- **API service** (`apps/api`): health; real Google OIDC sign-in (PKCE + RS256 ID-token verification, server-side sessions, logout revocation) when configured; sync push/pull with per-operation acknowledgements, idempotent replay, stale-version conflict acks and a per-household sequence cursor (Postgres via `DATABASE_URL`, in-memory dev store otherwise); household membership enforcement; email invites (SMTP), Web Push sending (VAPID), and a real OpenAI-backed `POST /api/ai/command` structured-action adapter. Security headers, rate limiting, request IDs and structured logs throughout.
 - **Tauri v2 shell** (`src-tauri`): desktop wrapper config for the web frontend.
 - **Shared domain package** (`packages/shared`): types + Zod schemas + money helpers.
 - **Tests:** shared unit tests (node test), web unit tests (Vitest), Playwright smoke test config.
@@ -69,6 +69,7 @@ pnpm dev:api
 ## Verification commands
 
 ```bash
+pnpm ci:verify   # full pipeline (same as CI + pre-push hook): lint + typecheck + all tests + Playwright + builds
 pnpm lint
 pnpm typecheck
 pnpm test

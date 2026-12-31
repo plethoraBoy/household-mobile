@@ -60,11 +60,13 @@ Tauri config: `src-tauri/tauri.conf.json`.
 See `.env.example`. Key ones:
 - `NEXT_PUBLIC_API_URL` — enables web->API sync calls
 - `GOOGLE_CLIENT_ID/SECRET` — enables Google OAuth (API)
-- `OPENAI_API_KEY` — enables server AI provider (scaffold)
+- `OPENAI_API_KEY` / `OPENAI_MODEL` — enables the server AI provider adapter (`POST /api/ai/command`)
+- `DATABASE_URL` — enables persistent Postgres storage + real sessions/memberships on the API (in-memory dev store otherwise)
+- `AUTH_REQUIRED=true` — forces session auth on the API even without Google credentials
 
 ## Demo data
 
-Seeded automatically on first run (`apps/web/src/lib/seed.ts`). Reset via Settings → Reset demo data.
+First run creates **no** data — onboarding creates your real household. The Maple Street sample is created only via onboarding → "Explore sample household" (`apps/web/src/lib/seed.ts`, household `hh_maple`, `isDemo: true`). Settings → "Reset demo data" reseeds only the demo household; real households are never touched.
 
 ## Project conventions
 
@@ -75,9 +77,14 @@ Seeded automatically on first run (`apps/web/src/lib/seed.ts`). Reset via Settin
 
 ## Known follow-ups
 
-- Add Postgres migrations + real auth sessions.
-- Add real sync conflict resolution UI and server merge logic.
+- Conflict-resolution UI for preserved sync conflicts (currently: preserved + counted, whole-row last-writer-wins).
+- Field-level sync merge.
 - Add Tauri SQLite adapter (tauri-plugin-sql) for native persistence.
-- Add Playwright browser install in CI and expand E2E coverage.
-- Wire real AI provider tool-calling (no quota or usage limit).
-- Implement Gmail/carrier/OCR provider adapters with credentials.
+- Gmail/carrier provider adapters with real credentials (currently honest not-configured states).
+- Server-side scheduled notification jobs (client-side sweeps are scheduled in-app; push sending exists server-side).
+
+## Full verification (matches CI)
+
+```bash
+pnpm ci:verify   # lint (all workspaces) + typecheck + unit/API tests + Playwright + builds
+```

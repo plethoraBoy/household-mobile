@@ -47,6 +47,7 @@ Tauri v2 config points to Next dev/build output. Native plugins: notification, s
 ## Tradeoffs (current build)
 
 - Web persistence uses IndexedDB (Dexie). Native SQLite adapter is planned via Tauri plugin-sql (interface is compatible).
-- API sync store is in-memory demo; production should use Postgres + idempotency + auth.
-- AI composer uses deterministic local parsing by default; server LLM tool-calling is scaffolded.
-- OCR/Gmail/carrier are adapter placeholders with safe fallbacks.
+- API storage is Postgres when `DATABASE_URL` is set (idempotent schema in `apps/api/src/store.ts` + `apps/api/migrations/001_init.sql`); otherwise an in-memory store is used for local development only (data does not survive restarts, and the API logs a warning saying so).
+- Auth is real Google OIDC (Authorization Code + PKCE, RS256 ID-token verification against Google JWKS, server-side sessions) when `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` are set; sync then requires a session + household membership. Without Google credentials the API runs in local-dev mode and the web app is fully local-first.
+- AI composer uses the deterministic local parser by default; when `NEXT_PUBLIC_API_URL` points at an API with `OPENAI_API_KEY` set, structured actions come from the server provider adapter (`POST /api/ai/command`). Financial actions from either path require an explicit "confirm" reply before saving.
+- OCR runs in-browser (Tesseract.js) for receipt photos. Gmail/carrier integrations remain credential-gated adapters with honest not-configured states (see INTEGRATIONS.md).

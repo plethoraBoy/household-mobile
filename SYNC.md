@@ -32,19 +32,19 @@ Local-first, queue-based sync.
 - `conflict`: needs resolution (server-detected)
 - `dead`: manual intervention required
 
-## Conflict handling
+## Conflict handling (implemented)
 
-Current implementation:
-- local version increments on updates
-- sync queue preserves base/operation versions
-- server endpoint is a demo idempotent receiver
+Push (`pushSync` in `apps/web/src/lib/sync.ts`):
+- Ops are sent in creation order with the device id. The server replies with a **per-operation acknowledgement** (`accepted` / `duplicate` / `conflict` / `rejected`, with `serverSeq`).
+- An op is marked `synced` **only** when its own id was acknowledged as accepted/duplicate. Unacknowledged ops (including partial/no ack lists and network failures) stay `failed` with exponential backoff (`nextRetryAt`: 30s doubling, capped at 1h) and are retried later. Conflicts stay `conflict`.
+- Server-side version check: an update/delete whose `baseVersion` is behind the latest server `operationVersion` for that entity is acked `conflict` and not stored.
+- Push is idempotent by op id (replays ack as `duplicate` with the original `serverSeq`).
 
-Production requirements (documented/target):
-- server-side version checks per entity
-- field-level merge for non-conflicting fields
-- last-write-wins only for safe fields
-- manual conflict resolution UI for calendar time collisions, note edits, financial record conflicts
-- never silently discard unsynced data
+Pull (`pullSync`):
+- Cursor-based: the client stores a per-household `serverSeq` cursor in meta and requests ops after it. Own-device ops only advance the cursor.
+- Apply rules per op: unknown entity → insert; version built exactly on our local version → fast-forward; identical version+timestamp (crash replay) → no-op; divergent edits → the later `updatedAt` wins the row and the **losing payload is preserved** as a `conflict` outbox record (counted by `getSyncStatus`, never silently dropped). Deletes soft-delete unless a newer local edit exists, in which case the delete is preserved as a conflict.
+
+Known limits: there is no field-level merge and no dedicated conflict-resolution UI yet — conflicted payloads are preserved in the sync queue for inspection/repair, and simultaneous non-overlapping field edits to the same record resolve whole-row by `updatedAt`.
 
 ## Local-only honesty
 
@@ -58,4 +58,4 @@ When no API URL is configured the app is fully local: `simulateSync` reports `mo
 
 ## Security
 
-Every sync request must be authenticated and authorized for the household (server-side). Tenant isolation is mandatory.
+When Google auth is configured on the API, every sync request must carry a valid session and the user must be a member of the target household (per-op rejection / pull 403 otherwise; the first signed-in user of a household bootstraps as `owner`). Without Google credentials the API runs in local-dev mode (documented; do not deploy that mode publicly). See SECURITY.md.

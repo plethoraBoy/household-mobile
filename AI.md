@@ -20,10 +20,11 @@
 - Actions execute through normal services (same validation, local persistence, sync queue, activity log).
 - Local AI usage counter (monthly key).
 
-## Provider architecture (scaffold)
+## Provider architecture (implemented)
 
-- `apps/api/src/index.ts` includes `/api/ai/command` placeholder.
-- Configure `OPENAI_API_KEY` / provider adapters for server-side AI.
+- `POST /api/ai/command` (apps/api) is a real OpenAI adapter when `OPENAI_API_KEY` is set: structured-output JSON validated with Zod (tool enum + args record), 15s timeout, honest 501 without a key and 502 on provider failure/invalid output. No key material is ever logged.
+- The web assistant (`Composer.tsx`) calls the server when `NEXT_PUBLIC_API_URL` is configured, executes returned actions through the same validated service layer, and falls back to the local parser on 501/unreachable.
+- Financial actions (`create_transaction`, `create_bill`) from either path are held for an explicit "confirm" reply — never executed silently.
 - BYOK: store keys in OS secure storage (Tauri) or session-only/encrypted web storage (documented). Never log secrets.
 
 ## Structured tool calling (target)

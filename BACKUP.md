@@ -26,9 +26,10 @@ Backups include the v2 tables (`inventory`, `mealPlan`, `maintenance`, `document
 
 ### Restore behavior
 
-- Restore is explicit user action.
-- Backup is decrypted and validated before applying.
-- Current local DB tables are cleared and replaced with backup contents (restore/replace). A merge/preview flow should be added for production multi-device conflict cases.
+- Restore is explicit user action with an import **preview** step: the file is decrypted and validated first, and Settings shows its creation date, household(s) and record counts before you confirm. Nothing changes until you confirm.
+- Envelope validation runs before any key derivation: format/version/KDF checks, KDF iterations bounded (10k–2M), salt 8–64 bytes, IV exactly 12 bytes, cipher payload size-capped; files over 64MB are rejected up front.
+- Decrypted payload shape is validated (known tables are arrays of records keyed by `id`, meta by `key`; at least one household required) before the restore transaction starts.
+- Restore clears and replaces tables inside a single Dexie transaction, so a mid-restore failure rolls back instead of leaving an empty database. The active household is re-resolved from the restored data afterwards.
 - Keep passphrase safe: lost passphrase means backup cannot be recovered.
 
 ## Cloud backup (target)
