@@ -8,7 +8,7 @@ export type ModuleId = "money" | "bills" | "budgets" | "plan" | "activity" | "ca
 
 type ModalState =
   | { type: "none" }
-  | { type: "event"; id?: string; defaultDate?: string }
+  | { type: "event"; id?: string; defaultDate?: string; defaultTime?: string }
   | { type: "chore"; id?: string }
   | { type: "shopping" }
   | { type: "note"; id?: string }

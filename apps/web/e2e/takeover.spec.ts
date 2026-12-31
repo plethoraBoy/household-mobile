@@ -76,18 +76,27 @@ test("demo household is opt-in only, and switching to a real household keeps dem
   await expect(page.getByText("Your households")).toBeVisible({ timeout: 20_000 });
   await page.getByLabel("New household name").fill("E2E Switched House");
   await page.getByRole("button", { name: "Create & switch" }).click();
-  await expect(page.getByText(/Good (morning|afternoon|evening)/)).toBeVisible({ timeout: 20_000 });
-  await page.reload();
-  await expect(page.getByText(/Good (morning|afternoon|evening)/)).toBeVisible({ timeout: 20_000 });
-
+  // The handler creates the household, switches active, then reloads the page.
+  // The greeting is already in the DOM behind the modal, so poll IndexedDB
+  // state instead of racing a reload against the async handler.
+  const readAll = async <T,>(store: string): Promise<T[]> => {
+    try { return await idbAll<T>(page, store); } catch { return []; }
+  };
+  await expect.poll(() => readAll<HouseholdRow>("households").then(rows => rows.length), { timeout: 15_000 }).toBe(2);
   const households = await idbAll<HouseholdRow>(page, "households");
-  expect(households).toHaveLength(2);
   const real = households.find(h => h.name === "E2E Switched House");
   expect(real).toBeTruthy();
   expect(real?.isDemo).toBeFalsy();
 
-  const meta = await idbAll<{ key: string; value: unknown }>(page, "meta");
-  expect(meta.find(m => m.key === "active_household_id")?.value).toBe(real?.id);
+  await expect.poll(
+    () => readAll<{ key: string; value: unknown }>("meta").then(rows => rows.find(m => m.key === "active_household_id")?.value ?? null),
+    { timeout: 15_000 },
+  ).toBe(real?.id);
+
+  await page.reload();
+  await expect(page.getByText(/Good (morning|afternoon|evening)/)).toBeVisible({ timeout: 20_000 });
+  const metaAfterReload = await idbAll<{ key: string; value: unknown }>(page, "meta");
+  expect(metaAfterReload.find(m => m.key === "active_household_id")?.value).toBe(real?.id);
 
   // The active (real) household has no demo members; demo data still exists untouched.
   const allMembers = await idbAll<MemberRow>(page, "members");

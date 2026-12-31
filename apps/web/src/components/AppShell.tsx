@@ -187,12 +187,12 @@ export function AppShell() {
         {/* Top bar */}
         <header className="pt-5 md:pt-7 flex flex-wrap items-center justify-between gap-2 sm:gap-4 min-w-0">
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div className="hidden min-[400px]:flex md:hidden items-center gap-2 text-sm font-medium min-w-0"><span className="text-[var(--ink)] truncate">{household?.name || "Maple Street"}</span></div>
+            <div className="hidden min-[400px]:flex md:hidden items-center gap-2 text-sm font-medium min-w-0"><span className="text-[var(--ink)] truncate">{household?.name || "Household"}</span></div>
             <div className="hidden md:flex items-center gap-2 text-sm muted min-w-0">
               <span className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-full bg-white/70 border border-[var(--line)] shadow-sm">
                 <House size={15} aria-hidden="true" />
               </span>
-              <span className="font-medium text-[var(--ink)] truncate">{household?.name || "Maple Street"}</span>
+              <span className="font-medium text-[var(--ink)] truncate">{household?.name || "Household"}</span>
               <span className="text-[var(--muted)] flex-none">/</span>
               <span className="text-[var(--muted)] capitalize truncate">{activeView === "custom" ? customLabel : activeView}</span>
             </div>

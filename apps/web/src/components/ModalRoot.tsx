@@ -64,7 +64,7 @@ function EventModal() {
   const members = useLiveQuery(() => db.members.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
   const existing = useLiveQuery(() => modal.id ? db.events.get(modal.id) : undefined, [modal.id]);
   const [title, setTitle] = useState(""); const [date, setDate] = useState(modal.defaultDate || new Date().toISOString().slice(0,10));
-  const [startTime, setStartTime] = useState("09:00"); const [endTime, setEndTime] = useState("10:00");
+  const [startTime, setStartTime] = useState((modal as any).defaultTime || "09:00"); const [endTime, setEndTime] = useState(() => { const t = (modal as any).defaultTime as string | undefined; if (!t) return "10:00"; const [h, m] = t.split(":").map(Number); const end = new Date(); end.setHours(h + 1, m || 0, 0, 0); return `${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")}`; });
   const [location, setLocation] = useState(""); const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
   const { err, busy, run } = useFormState();
   // Dexie LiveQuery resolves asynchronously; hydrate the edit form when its record arrives.
