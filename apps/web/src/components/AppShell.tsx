@@ -2,10 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, DEFAULT_HOUSEHOLD_ID, getMeta, setMeta, SESSION_KEY } from "@/lib/db";
-import { seedDemoData } from "@/lib/seed";
-import { getPreferences, savePreferences } from "@/lib/services";
-import { getSyncStatus, simulateSync } from "@/lib/sync";
+import { db, getActiveHouseholdIdSync, initActiveHousehold, getMeta, setMeta, SESSION_KEY } from "@/lib/db";
+import { getPreferences, savePreferences, runAutomationSweep } from "@/lib/services";
+import { getSyncStatus, pushSync } from "@/lib/sync";
 import { useAppStore, type ActiveView, type ModuleId } from "@/store/useAppStore";
 import { TodayView } from "@/components/views/TodayView";
 import { CalendarView } from "@/components/views/CalendarView";
@@ -56,32 +55,41 @@ function LongPressNavButton({ label, active, icon, onActivate, onLongPress, clas
 }
 
 export function AppShell() {
-  const { activeView, setActiveView, activeModule, setActiveModule, openModule, prefs, setPrefs, setReady, ready, selectedMemberId, setSelectedMemberId, openModal } = useAppStore();
+  const { activeView, setActiveView, activeModule, setActiveModule, openModule, prefs, setPrefs, setReady, ready, selectedMemberId, setSelectedMemberId, openModal, setHouseholdId } = useAppStore();
   const [syncState, setSyncState] = useState<{ pending: number; conflicts: number }>({ pending: 0, conflicts: 0 });
   const [online, setOnline] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const onboardingCompletedRef = useRef(false);
 
-  const household = useLiveQuery(() => db.households.get(DEFAULT_HOUSEHOLD_ID), []);
-  const members = useLiveQuery(() => db.members.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) as Member[] | undefined;
+  const household = useLiveQuery(() => db.households.get(getActiveHouseholdIdSync()), []);
+  const members = useLiveQuery(() => db.members.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) as Member[] | undefined;
 
   useEffect(() => {
     (async () => {
-      await seedDemoData();
+      // Resolve the active household WITHOUT seeding anything: first-time users
+      // get onboarding (which creates a real, empty household); the demo
+      // household is created only when explicitly requested in onboarding.
+      const activeId = await initActiveHousehold();
+      setHouseholdId(activeId);
       const p = await getPreferences();
       setPrefs(p);
       applyTheme(p.theme);
+      if (!activeId) {
+        setShowOnboarding(true);
+        setReady(true);
+        return;
+      }
       const session = await getMeta<any>(SESSION_KEY);
-      if (!session) await setMeta(SESSION_KEY, { signedIn: false, localMode: true, memberId: "m_you", householdId: DEFAULT_HOUSEHOLD_ID });
+      if (!session) await setMeta(SESSION_KEY, { signedIn: false, localMode: true, memberId: "m_you", householdId: activeId });
       const onboardingDone = await getMeta<boolean>("onboarding_completed");
       // Show onboarding for first-time users (no completed flag). Returning users skip.
       if (!onboardingCompletedRef.current) setShowOnboarding(!onboardingDone);
       setReady(true);
-      const s = await getSyncStatus(DEFAULT_HOUSEHOLD_ID);
+      const s = await getSyncStatus(activeId);
       setSyncState(s);
     })();
-  }, [setPrefs, setReady]);
+  }, [setPrefs, setReady, setHouseholdId]);
 
   useEffect(() => {
     const update = () => setOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
@@ -93,12 +101,13 @@ export function AppShell() {
 
   useEffect(() => {
     if (!ready) return;
-    const refresh = async () => { try { setSyncState(await getSyncStatus(DEFAULT_HOUSEHOLD_ID)); } catch {} };
+    const refresh = async () => { try { setSyncState(await getSyncStatus(getActiveHouseholdIdSync())); } catch {} };
+    const onOnline = async () => { try { await pushSync(getActiveHouseholdIdSync()); } catch {} refresh(); };
     const t = setInterval(refresh, 30000);
     window.addEventListener("focus", refresh);
-    window.addEventListener("online", refresh);
+    window.addEventListener("online", onOnline);
     document.addEventListener("visibilitychange", refresh);
-    return () => { clearInterval(t); window.removeEventListener("focus", refresh); window.removeEventListener("online", refresh); document.removeEventListener("visibilitychange", refresh); };
+    return () => { clearInterval(t); window.removeEventListener("focus", refresh); window.removeEventListener("online", onOnline); document.removeEventListener("visibilitychange", refresh); };
   }, [ready]);
 
   useEffect(() => {
@@ -106,6 +115,20 @@ export function AppShell() {
     savePreferences(prefs).catch(() => {});
     applyTheme(prefs.theme, prefs.accentColor);
   }, [prefs, ready]);
+
+  // Scheduled reminders: sweep on start, every 15 minutes while open, and when
+  // the app returns to the foreground. (Server-side scheduling additionally
+  // needs the synced-data store — see SYNC.md.)
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    const sweep = () => { if (!cancelled) runAutomationSweep().catch(() => {}); };
+    const initial = setTimeout(sweep, 1500);
+    const t = setInterval(sweep, 15 * 60 * 1000);
+    const onVisible = () => { if (document.visibilityState === "visible") sweep(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { cancelled = true; clearTimeout(initial); clearInterval(t); document.removeEventListener("visibilitychange", onVisible); };
+  }, [ready]);
 
   const customDef = MODULE_MAP[prefs.customNav as ModuleId];
   const customLabel = prefs.customNav === "none" ? "More" : customDef?.label || "Custom";
@@ -115,8 +138,8 @@ export function AppShell() {
   async function handleSyncNow() {
     setSyncing(true);
     try {
-      await simulateSync(DEFAULT_HOUSEHOLD_ID);
-      const s = await getSyncStatus(DEFAULT_HOUSEHOLD_ID);
+      await pushSync(getActiveHouseholdIdSync());
+      const s = await getSyncStatus(getActiveHouseholdIdSync());
       setSyncState(s);
     } finally {
       setSyncing(false);

@@ -2,22 +2,23 @@
 
 import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, DEFAULT_HOUSEHOLD_ID } from "@/lib/db";
+import { db, getActiveHouseholdIdSync } from "@/lib/db";
 import { useAppStore } from "@/store/useAppStore";
 import { createEvent, updateEvent } from "@/lib/services";
 import { cn, addDays, startOfDay, isSameDay, formatShortDay } from "@/lib/utils";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { Button } from "@heroui/react";
+import { expandEventOccurrences } from "@household/shared";
 
 type ViewMode = "three" | "week";
 
 export function CalendarView() {
   const { openModal, selectedMemberId, setSelectedMemberId } = useAppStore();
-  const members = useLiveQuery(() => db.members.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const household = useLiveQuery(() => db.households.get(DEFAULT_HOUSEHOLD_ID), []);
-  const events = useLiveQuery(() => db.events.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const chores = useLiveQuery(() => db.chores.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const bills = useLiveQuery(() => db.bills.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const members = useLiveQuery(() => db.members.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const household = useLiveQuery(() => db.households.get(getActiveHouseholdIdSync()), []);
+  const events = useLiveQuery(() => db.events.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const chores = useLiveQuery(() => db.chores.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const bills = useLiveQuery(() => db.bills.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
 
   const [anchor, setAnchor] = useState(() => startOfDay(new Date()));
   const [mode, setMode] = useState<ViewMode>("three");
@@ -34,7 +35,13 @@ export function CalendarView() {
   const visibleEvents = events.filter(e => !e.deletedAt).filter(e => selectedMemberId === "all" ? true : e.assigneeIds.includes(selectedMemberId));
 
   function eventsForDay(day: Date) {
-    return visibleEvents.filter(e => isSameDay(new Date(e.start), day)).sort((a,b)=>a.start.localeCompare(b.start));
+    const dayStart = startOfDay(day);
+    const dayEnd = addDays(dayStart, 1);
+    return visibleEvents
+      .flatMap(e => expandEventOccurrences(e, dayStart.toISOString(), dayEnd.toISOString())
+        .filter(o => isSameDay(new Date(o.start), day))
+        .map(o => ({ ...e, start: o.start, end: o.end })))
+      .sort((a,b)=>a.start.localeCompare(b.start));
   }
 
   function dayChores(day: Date) {
@@ -198,8 +205,8 @@ export function CalendarView() {
                     const owner = members.find(m => e.assigneeIds.includes(m.id));
                     return (
                       <button
-                        key={e.id}
-                        draggable
+                        key={`${e.id}:${e.start}`}
+                        draggable={!e.recurrence}
                         onDragStart={() => setDragId(e.id)}
                         onDragEnd={() => setDragId(null)}
                         onClick={() => openModal({type:"event", id: e.id})}

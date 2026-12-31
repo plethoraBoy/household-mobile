@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAppStore } from "@/store/useAppStore";
 import { createEvent, createChore, createShoppingItem, createTransaction, createBill, createNote } from "@/lib/services";
-import { db, DEFAULT_HOUSEHOLD_ID } from "@/lib/db";
+import { db, getActiveHouseholdIdSync } from "@/lib/db";
 import { Paperclip, Camera, Mic, Send, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatMoneyMinor } from "@household/shared";
@@ -142,7 +142,7 @@ async function handleAttach(mode: "file" | "camera", notify: (msg: string) => vo
       try {
         const rawText = await runOcr(file);
         const parsed = parseReceiptText(rawText);
-        const household = await db.households.get(DEFAULT_HOUSEHOLD_ID);
+        const household = await db.households.get(getActiveHouseholdIdSync());
         const currency = household?.currency || "INR";
         const facts: string[] = [];
         if (parsed.totalMinor != null) facts.push(`Detected total: ${formatMoneyMinor(parsed.totalMinor, currency)}`);
@@ -185,7 +185,7 @@ function startVoice(onText: (text: string) => void, onError: (msg: string) => vo
 async function runLocalIntent(text: string): Promise<string> {
   const t = text.trim();
   const lower = t.toLowerCase();
-  const household = await db.households.get(DEFAULT_HOUSEHOLD_ID);
+  const household = await db.households.get(getActiveHouseholdIdSync());
   const currency = household?.currency || "INR";
 
   // Add shopping items
@@ -264,7 +264,7 @@ async function runLocalIntent(text: string): Promise<string> {
 
   // Query: how much spent
   if (lower.includes("how much") && (lower.includes("spent") || lower.includes("spend"))) {
-    const txs = (await db.transactions.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray()).filter(x=>!x.deletedAt);
+    const txs = (await db.transactions.where("householdId").equals(getActiveHouseholdIdSync()).toArray()).filter(x=>!x.deletedAt);
     const month = new Date().toISOString().slice(0,7);
     const spent = txs.filter(x=>x.type==="expense" && x.date.startsWith(month)).reduce((s,x)=>s+x.amountMinor,0);
     return `This month you’ve spent ${formatMoneyMinor(spent, currency, "en-IN")} across ${txs.filter(x=>x.type==="expense" && x.date.startsWith(month)).length} expenses.`;
@@ -272,7 +272,7 @@ async function runLocalIntent(text: string): Promise<string> {
 
   // Query: what's due
   if (lower.includes("due") || lower.includes("bills this week") || lower.includes("what's due")) {
-    const bills = (await db.bills.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray()).filter(b=>!b.deletedAt && b.status!=="paid");
+    const bills = (await db.bills.where("householdId").equals(getActiveHouseholdIdSync()).toArray()).filter(b=>!b.deletedAt && b.status!=="paid");
     if (bills.length === 0) return "No unpaid bills right now.";
     const lines = bills.sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).slice(0,5).map(b=>`• ${b.name} — ${formatMoneyMinor(b.amountMinor, currency, "en-IN")} (due ${b.dueDate}, ${b.status})`);
     return `Upcoming bills:\n${lines.join("\n")}`;
@@ -280,7 +280,7 @@ async function runLocalIntent(text: string): Promise<string> {
 
   // Shopping query
   if (lower.includes("shopping list") || lower.includes("what's on the list")) {
-    const items = (await db.shopping.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray()).filter(i=>!i.deletedAt && !i.bought);
+    const items = (await db.shopping.where("householdId").equals(getActiveHouseholdIdSync()).toArray()).filter(i=>!i.deletedAt && !i.bought);
     if (items.length === 0) return "Your shopping list is empty.";
     return `On the list (${items.length}): ${items.map(i=>i.name).join(", ")}.`;
   }

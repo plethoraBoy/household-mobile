@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, DEFAULT_HOUSEHOLD_ID } from "@/lib/db";
+import { db, getActiveHouseholdIdSync } from "@/lib/db";
 import { useAppStore, type ModuleId } from "@/store/useAppStore";
 import { formatMoneyMinor, monthKey } from "@household/shared";
 import { cn, relativeDay } from "@/lib/utils";
@@ -75,8 +75,8 @@ function Empty({ title, hint }: { title: string; hint: string }) {
 }
 
 function ChoresModule() {
-  const chores = useLiveQuery(() => db.chores.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const members = useLiveQuery(() => db.members.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const chores = useLiveQuery(() => db.chores.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const members = useLiveQuery(() => db.members.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
   const [title, setTitle] = useState(""); const [dueDate, setDueDate] = useState(""); const [assignee, setAssignee] = useState(""); const [priority, setPriority] = useState<"low"|"medium"|"high">("medium");
   const items = chores.filter(c=>!c.deletedAt).sort((a,b)=>(a.status==="done"?1:0)-(b.status==="done"?1:0) || (a.dueDate||"9999").localeCompare(b.dueDate||"9999"));
   async function add(e: React.FormEvent) { e.preventDefault(); if(!title.trim()) return; await createChore({ title: title.trim(), dueDate: dueDate||null, assigneeIds: assignee?[assignee]:[], priority }); setTitle(""); setDueDate(""); }
@@ -116,7 +116,7 @@ function ChoresModule() {
 }
 
 function ShoppingModule() {
-  const items = useLiveQuery(() => db.shopping.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const items = useLiveQuery(() => db.shopping.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
   const [name, setName] = useState(""); const [category, setCategory] = useState("Groceries"); const [quantity, setQuantity] = useState(""); const [q, setQ] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const filtered = items.filter(i=>!i.deletedAt).filter(i => i.name.toLowerCase().includes(q.toLowerCase()));
@@ -178,7 +178,7 @@ function ShoppingModule() {
   );
 }
 function NotesModule() {
-  const notes = useLiveQuery(() => db.notes.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const notes = useLiveQuery(() => db.notes.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
   const [title, setTitle] = useState(""); const [body, setBody] = useState(""); const [selected, setSelected] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState(""); const [draftBody, setDraftBody] = useState("");
   const list = notes.filter(n=>!n.deletedAt).sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0) || b.updatedAt.localeCompare(a.updatedAt));
@@ -226,9 +226,9 @@ function NotesModule() {
 }
 
 function MoneyModule() {
-  const txs = useLiveQuery(() => db.transactions.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const members = useLiveQuery(() => db.members.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const household = useLiveQuery(() => db.households.get(DEFAULT_HOUSEHOLD_ID), []);
+  const txs = useLiveQuery(() => db.transactions.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const members = useLiveQuery(() => db.members.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const household = useLiveQuery(() => db.households.get(getActiveHouseholdIdSync()), []);
   const { prefs } = useAppStore();
   const currency = household?.currency || "INR"; const locale = prefs.locale || "en-IN";
   const [type, setType] = useState<"expense"|"income"|"transfer">("expense");
@@ -305,9 +305,9 @@ function MoneyModule() {
   );
 }
 function BillsModule() {
-  const bills = useLiveQuery(() => db.bills.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const members = useLiveQuery(() => db.members.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const household = useLiveQuery(() => db.households.get(DEFAULT_HOUSEHOLD_ID), []);
+  const bills = useLiveQuery(() => db.bills.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const members = useLiveQuery(() => db.members.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const household = useLiveQuery(() => db.households.get(getActiveHouseholdIdSync()), []);
   const { prefs } = useAppStore();
   const currency = household?.currency || "INR"; const locale = prefs.locale || "en-IN";
   const [name, setName] = useState(""); const [amount, setAmount] = useState(""); const [dueDate, setDueDate] = useState(""); const [provider, setProvider] = useState(""); const [assigneeId, setAssigneeId] = useState("");
@@ -372,8 +372,8 @@ function BillsModule() {
   );
 }
 function BudgetsModule() {
-  const budgets = useLiveQuery(() => db.budgets.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const household = useLiveQuery(() => db.households.get(DEFAULT_HOUSEHOLD_ID), []);
+  const budgets = useLiveQuery(() => db.budgets.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const household = useLiveQuery(() => db.households.get(getActiveHouseholdIdSync()), []);
   const { prefs } = useAppStore();
   const currency = household?.currency || "INR"; const locale = prefs.locale || "en-IN";
   const month = monthKey(new Date());
@@ -416,8 +416,8 @@ function BudgetsModule() {
 }
 
 function SavingsModule() {
-  const plans = useLiveQuery(() => db.savings.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const household = useLiveQuery(() => db.households.get(DEFAULT_HOUSEHOLD_ID), []);
+  const plans = useLiveQuery(() => db.savings.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const household = useLiveQuery(() => db.households.get(getActiveHouseholdIdSync()), []);
   const { prefs } = useAppStore();
   const currency = household?.currency || "INR"; const locale = prefs.locale || "en-IN";
   const [name, setName] = useState(""); const [target, setTarget] = useState(""); const [deadline, setDeadline] = useState("");
@@ -473,7 +473,7 @@ function SavingsModule() {
 }
 
 function TripsModule() {
-  const trips = useLiveQuery(() => db.trips.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const trips = useLiveQuery(() => db.trips.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
   const [name, setName] = useState(""); const [destination, setDestination] = useState(""); const [startDate, setStartDate] = useState(""); const [endDate, setEndDate] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const list = trips.filter(t=>!t.deletedAt).sort((a,b)=>a.startDate.localeCompare(b.startDate));
@@ -529,7 +529,7 @@ function TripsModule() {
   );
 }
 function TicketsModule() {
-  const tickets = useLiveQuery(() => db.tickets.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const tickets = useLiveQuery(() => db.tickets.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
   const [title, setTitle] = useState(""); const [type, setType] = useState<"flight"|"train"|"bus"|"event"|"other">("flight"); const [reference, setReference] = useState(""); const [dateTime, setDateTime] = useState(""); const [location, setLocation] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const list = tickets.filter(t=>!t.deletedAt).sort((a,b)=>(a.dateTime||"").localeCompare(b.dateTime||""));
@@ -585,7 +585,7 @@ function TicketsModule() {
   );
 }
 function PackagesModule() {
-  const pkgs = useLiveQuery(() => db.packages.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const pkgs = useLiveQuery(() => db.packages.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
   const [name, setName] = useState(""); const [carrier, setCarrier] = useState(""); const [trackingNumber, setTrackingNumber] = useState(""); const [eta, setEta] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const list = pkgs.filter(p=>!p.deletedAt).sort((a,b)=>(a.eta||"9999").localeCompare(b.eta||"9999"));
@@ -651,7 +651,7 @@ function PackagesModule() {
   );
 }
 function RecipesModule() {
-  const recipes = useLiveQuery(() => db.recipes.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const recipes = useLiveQuery(() => db.recipes.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
   const [title, setTitle] = useState(""); const [ingredients, setIngredients] = useState(""); const [steps, setSteps] = useState(""); const [servings, setServings] = useState("4");
   const [editingId, setEditingId] = useState<string | null>(null);
   const list = recipes.filter(r=>!r.deletedAt).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
@@ -722,7 +722,7 @@ function RecipesModule() {
   );
 }
 function ActivityModule() {
-  const items = useLiveQuery(() => db.activity.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).reverse().sortBy("createdAt"), []) ?? [];
+  const items = useLiveQuery(() => db.activity.where("householdId").equals(getActiveHouseholdIdSync()).reverse().sortBy("createdAt"), []) ?? [];
   return (
     <div className="card p-5">
       <h3 className="font-semibold mb-4">Household activity</h3>

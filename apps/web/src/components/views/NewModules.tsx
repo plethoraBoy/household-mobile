@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, DEFAULT_HOUSEHOLD_ID } from "@/lib/db";
+import { db, getActiveHouseholdIdSync } from "@/lib/db";
 import { useAppStore } from "@/store/useAppStore";
 import { formatMoneyMinor, isLowStock, isExpiringSoon } from "@household/shared";
 import { cn } from "@/lib/utils";
@@ -43,7 +43,7 @@ function parseMoneyLocal(input: string): number | null {
 }
 
 export function InventoryModule() {
-  const items = useLiveQuery(() => db.inventory.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const items = useLiveQuery(() => db.inventory.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
   const [name, setName] = useState(""); const [category, setCategory] = useState("Groceries");
   const [quantity, setQuantity] = useState(""); const [unit, setUnit] = useState("pcs");
   const [minStock, setMinStock] = useState(""); const [location, setLocation] = useState("");
@@ -112,8 +112,8 @@ export function InventoryModule() {
 }
 
 export function MealsModule() {
-  const entries = useLiveQuery(() => db.mealPlan.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const recipes = useLiveQuery(() => db.recipes.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const entries = useLiveQuery(() => db.mealPlan.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const recipes = useLiveQuery(() => db.recipes.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
   const [date, setDate] = useState(new Date().toISOString().slice(0,10));
   const [slot, setSlot] = useState("dinner"); const [title, setTitle] = useState(""); const [recipeId, setRecipeId] = useState("");
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [notice, setNotice] = useState("");
@@ -164,7 +164,7 @@ export function MealsModule() {
 }
 
 export function MaintenanceModule() {
-  const items = useLiveQuery(() => db.maintenance.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const items = useLiveQuery(() => db.maintenance.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
   const [name, setName] = useState(""); const [category, setCategory] = useState("Appliance");
   const [brand, setBrand] = useState(""); const [warrantyExpiry, setWarrantyExpiry] = useState("");
   const [nextServiceDate, setNextServiceDate] = useState(""); const [interval, setInterval] = useState("");
@@ -223,7 +223,7 @@ export function MaintenanceModule() {
 }
 
 export function DocumentsModule() {
-  const docs = useLiveQuery(() => db.documents.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const docs = useLiveQuery(() => db.documents.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
   const [name, setName] = useState(""); const [category, setCategory] = useState("General"); const [expiryDate, setExpiryDate] = useState("");
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [notice, setNotice] = useState(""); const [file, setFile] = useState<File|null>(null);
   const live = docs.filter(d=>!d.deletedAt);
@@ -276,10 +276,10 @@ export function DocumentsModule() {
 }
 
 export function SharingModule() {
-  const members = useLiveQuery(() => db.members.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const expenses = useLiveQuery(() => db.sharedExpenses.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const settlements = useLiveQuery(() => db.settlements.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const household = useLiveQuery(() => db.households.get(DEFAULT_HOUSEHOLD_ID), []);
+  const members = useLiveQuery(() => db.members.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const expenses = useLiveQuery(() => db.sharedExpenses.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const settlements = useLiveQuery(() => db.settlements.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const household = useLiveQuery(() => db.households.get(getActiveHouseholdIdSync()), []);
   const { prefs } = useAppStore();
   const currency = household?.currency || "INR"; const locale = prefs.locale || "en-IN";
   const mask = (v:string)=> prefs.privacyMode ? "••••" : v;

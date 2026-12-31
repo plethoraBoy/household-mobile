@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, DEFAULT_HOUSEHOLD_ID, getMeta, setMeta, SESSION_KEY } from "@/lib/db";
+import { db, getActiveHouseholdIdSync, getMeta, setMeta, SESSION_KEY } from "@/lib/db";
 import { useAppStore, type ModuleId } from "@/store/useAppStore";
-import { createEvent, updateEvent, deleteEvent, createChore, createShoppingItem, createNote, createTransaction, createBill, createTrip, createRecipe, updateRecipe, deleteRecipe, savePreferences, getPreferences, resetDemoData } from "@/lib/services";
+import { createEvent, updateEvent, deleteEvent, createChore, createShoppingItem, createNote, createTransaction, createBill, createTrip, createRecipe, updateRecipe, deleteRecipe, savePreferences, getPreferences, resetDemoData, createHouseholdRecord, switchActiveHousehold, deleteHouseholdRecord } from "@/lib/services";
 import { ModuleSelector, MODULES } from "@/lib/modules";
-import { exportBackup, importBackup } from "@/lib/backup";
-import { simulateSync } from "@/lib/sync";
+import { exportBackup, importBackup, previewBackup } from "@/lib/backup";
+import { pushSync } from "@/lib/sync";
 import { X, Search, ArrowRight } from "lucide-react";
 import { Input, TextArea, Modal } from "@heroui/react";
 import { cn } from "@/lib/utils";
@@ -61,7 +61,7 @@ function useFormState() { const [err, setErr] = useState(""); const [busy, setBu
 
 function EventModal() {
   const { modal, closeModal } = useAppStore() as any;
-  const members = useLiveQuery(() => db.members.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const members = useLiveQuery(() => db.members.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
   const existing = useLiveQuery(() => modal.id ? db.events.get(modal.id) : undefined, [modal.id]);
   const [title, setTitle] = useState(""); const [date, setDate] = useState(modal.defaultDate || new Date().toISOString().slice(0,10));
   const [startTime, setStartTime] = useState("09:00"); const [endTime, setEndTime] = useState("10:00");
@@ -100,7 +100,7 @@ function EventModal() {
 
 function ChoreModal() {
   const { closeModal } = useAppStore();
-  const members = useLiveQuery(() => db.members.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const members = useLiveQuery(() => db.members.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
   const [title, setTitle] = useState(""); const [dueDate, setDueDate] = useState(""); const [assigneeIds, setAssigneeIds] = useState<string[]>([]); const [priority, setPriority] = useState<"low"|"medium"|"high">("medium");
   const { err, busy, run } = useFormState();
   async function save(e: React.FormEvent){ e.preventDefault(); if(busy) return; await run(async()=>{ await createChore({ title:title.trim(), dueDate:dueDate||null, assigneeIds, priority }); closeModal(); }); }
@@ -144,16 +144,37 @@ function NoteModal() {
 
 function TransactionModal() {
   const { closeModal } = useAppStore();
-  const household = useLiveQuery(() => db.households.get(DEFAULT_HOUSEHOLD_ID), []);
-  const [type, setType] = useState<"expense"|"income">("expense"); const [amount, setAmount] = useState(""); const [category, setCategory] = useState("Groceries"); const [description, setDescription] = useState(""); const [date, setDate] = useState(new Date().toISOString().slice(0,10));
+  const household = useLiveQuery(() => db.households.get(getActiveHouseholdIdSync()), []);
+  const accounts = (useLiveQuery(() => db.accounts.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? []).filter(a => !a.deletedAt);
+  const currency = household?.currency || "INR";
+  const usableAccounts = accounts.filter(a => a.currency === currency);
+  const [type, setType] = useState<"expense"|"income"|"transfer">("expense"); const [amount, setAmount] = useState(""); const [category, setCategory] = useState("Groceries"); const [description, setDescription] = useState(""); const [date, setDate] = useState(new Date().toISOString().slice(0,10));
+  const [accountId, setAccountId] = useState(""); const [toAccountId, setToAccountId] = useState("");
   const { err, busy, run } = useFormState();
-  async function save(e: React.FormEvent){ e.preventDefault(); if(busy) return; const minor = Math.round(parseFloat(amount||"0")*100); await run(async()=>{ await createTransaction({ type, amountMinor:minor, currency: household?.currency||"INR", category, description:description.trim(), date }); closeModal(); }); }
+  async function save(e: React.FormEvent){ e.preventDefault(); if(busy) return; const minor = Math.round(parseFloat(amount||"0")*100); await run(async()=>{
+    if (type === "transfer") {
+      await createTransaction({ type, amountMinor:minor, currency, category: "Transfer", description:description.trim(), date, accountId: accountId || undefined, toAccountId: toAccountId || undefined });
+    } else {
+      await createTransaction({ type, amountMinor:minor, currency, category, description:description.trim(), date, accountId: accountId || null });
+    }
+    closeModal(); }); }
+  const accountOptions = usableAccounts.map(a => <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>);
   return (<form onSubmit={save} className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Log transaction</h2>
-    <div className="flex gap-2" role="group" aria-label="Transaction type">{(["expense","income"] as const).map(t => <button type="button" key={t} aria-pressed={type===t} onClick={()=>setType(t)} className={cn("px-4 min-h-[44px] inline-flex items-center rounded-full text-sm font-semibold border", type===t?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")}>{t}</button>)}</div>
+    <div className="flex gap-2 flex-wrap" role="group" aria-label="Transaction type">{(["expense","income","transfer"] as const).map(t => <button type="button" key={t} aria-pressed={type===t} onClick={()=>setType(t)} className={cn("px-4 min-h-[44px] inline-flex items-center rounded-full text-sm font-semibold border capitalize", type===t?"bg-[var(--accent)] text-[var(--accent-contrast)] border-[var(--accent)]":"bg-white/60 border-[var(--line)]")}>{t}</button>)}</div>
     <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3"><div><Label htmlFor="tx-amount">Amount</Label><Input id="tx-amount" variant="secondary" className="input" type="number" min="0" step="0.01" inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} /></div><div><Label htmlFor="tx-date">Date</Label><Input id="tx-date" variant="secondary" className="input" type="date" value={date} onChange={e=>setDate(e.target.value)} /></div></div>
-    <div><Label htmlFor="tx-category">Category</Label><select id="tx-category" className="input" value={category} onChange={e=>setCategory(e.target.value)}>{["Groceries","Dining","Transport","Bills","Household","Shopping","Health","Entertainment","Subscriptions","Salary","Other"].map(c=><option key={c}>{c}</option>)}</select></div>
+    {type !== "transfer" && <div><Label htmlFor="tx-category">Category</Label><select id="tx-category" className="input" value={category} onChange={e=>setCategory(e.target.value)}>{["Groceries","Dining","Transport","Bills","Household","Shopping","Health","Entertainment","Subscriptions","Salary","Other"].map(c=><option key={c}>{c}</option>)}</select></div>}
     <div><Label htmlFor="tx-desc">Description</Label><Input id="tx-desc" variant="secondary" className="input" value={description} onChange={e=>setDescription(e.target.value)} placeholder="What was this for?" /></div>
+    {type === "transfer" ? (
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
+        <div><Label htmlFor="tx-from-account">From account</Label><select id="tx-from-account" className="input" value={accountId} onChange={e=>setAccountId(e.target.value)}><option value="">Choose account…</option>{accountOptions}</select></div>
+        <div><Label htmlFor="tx-to-account">To account</Label><select id="tx-to-account" className="input" value={toAccountId} onChange={e=>setToAccountId(e.target.value)}><option value="">Choose account…</option>{accountOptions}</select></div>
+      </div>
+    ) : (
+      <div><Label htmlFor="tx-account">Account (optional)</Label><select id="tx-account" className="input" value={accountId} onChange={e=>setAccountId(e.target.value)}><option value="">No account</option>{accountOptions}</select>
+      <p className="text-xs text-[var(--muted)] mt-1">Only transactions assigned to an account affect that account&apos;s balance.</p></div>
+    )}
+    {accounts.length === 0 && <p className="text-xs text-[var(--muted)]">No accounts yet — add one in the Accounts module to track per-account balances{currency ? ` in ${currency}` : ""}.</p>}
     <FormErr msg={err} />
     <div className="flex flex-wrap gap-2 pt-2"><button className="btn btn-primary" type="submit" disabled={busy}>{busy?"Saving…":"Save"}</button><button type="button" className="btn btn-ghost" onClick={closeModal}>Cancel</button></div>
   </form>);
@@ -161,7 +182,7 @@ function TransactionModal() {
 
 function BillModal() {
   const { closeModal } = useAppStore();
-  const household = useLiveQuery(() => db.households.get(DEFAULT_HOUSEHOLD_ID), []);
+  const household = useLiveQuery(() => db.households.get(getActiveHouseholdIdSync()), []);
   const [name, setName] = useState(""); const [amount, setAmount] = useState(""); const [dueDate, setDueDate] = useState(""); const [provider, setProvider] = useState("");
   const { err, busy, run } = useFormState();
   async function save(e: React.FormEvent){ e.preventDefault(); if(busy) return; const minor=Math.round(parseFloat(amount||"0")*100); await run(async()=>{ await createBill({ name:name.trim(), amountMinor:minor, currency:household?.currency||"INR", dueDate, provider:provider||undefined }); closeModal(); }); }
@@ -239,11 +260,37 @@ function AiActionModal() {
 
 function SettingsModal() {
   const { prefs, setPrefs, closeModal, openModal, setActiveView } = useAppStore();
-  const household = useLiveQuery(() => db.households.get(DEFAULT_HOUSEHOLD_ID), []);
+  const household = useLiveQuery(() => db.households.get(getActiveHouseholdIdSync()), []);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMsg, setPushMsg] = useState("");
   const [pushActive, setPushActive] = useState(false);
+  const [syncMsg, setSyncMsg] = useState("");
+  const [newHouseholdName, setNewHouseholdName] = useState("");
+  const households = useLiveQuery(() => db.households.toArray(), []) ?? [];
+  async function doSyncNow() {
+    setSyncMsg("Syncing…");
+    const r = await pushSync(getActiveHouseholdIdSync());
+    setSyncMsg(r.mode === "local-only"
+      ? `No cloud API configured — ${r.pending} change(s) stay queued safely on this device.`
+      : r.ok
+        ? `Synced: ${r.pushed} pushed, ${r.pulled} pulled${r.conflicts ? `, ${r.conflicts} conflict(s) preserved for review` : ""}.`
+        : `Sync incomplete (${r.error || "unknown error"}). ${r.pending} change(s) remain queued and will retry.`);
+  }
+  async function switchToHousehold(id: string) {
+    await switchActiveHousehold(id);
+    window.location.reload();
+  }
+  async function createNewHousehold() {
+    const created = await createHouseholdRecord({ name: newHouseholdName.trim() || "New household", currency: household?.currency || "INR", timezone: household?.timezone || "Asia/Kolkata" });
+    await switchActiveHousehold(created.id);
+    window.location.reload();
+  }
+  async function removeHousehold(h: { id: string; name: string }) {
+    if (!confirm(`Delete household "${h.name}" and all of its data on this device? This cannot be undone.`)) return;
+    try { await deleteHouseholdRecord(h.id); window.location.reload(); }
+    catch (e: any) { alert(e?.message || "Could not delete this household."); }
+  }
   useEffect(() => {
     let alive = true;
     import("@/lib/push").then(({ getActivePushSubscription }) => getActivePushSubscription()).then((s) => { if (alive) setPushActive(Boolean(s)); }).catch(() => {});
@@ -282,7 +329,7 @@ function SettingsModal() {
     window.location.reload();
   }
   async function signOutLocal() {
-    await setMeta(SESSION_KEY, { signedIn: false, localMode: true, memberId: "m_you", householdId: DEFAULT_HOUSEHOLD_ID });
+    await setMeta(SESSION_KEY, { signedIn: false, localMode: true, memberId: "m_you", householdId: getActiveHouseholdIdSync() });
     closeModal();
     alert("Signed out of cloud session (local mode remains available). Google sign-in can be configured in .env.");
   }
@@ -290,6 +337,23 @@ function SettingsModal() {
     <h2 className="text-2xl font-semibold pr-8 display-serif">Settings</h2>
     <div className="space-y-3">
       <div><Label htmlFor="settings-household-name">Household name</Label><div className="flex gap-2"><Input id="settings-household-name" variant="secondary" className="input" value={name} onChange={e=>setNameDraft(e.target.value)} /><button className="btn btn-secondary" onClick={saveHousehold}>Save</button></div></div>
+      <div className="border-t border-[var(--line)] pt-3 space-y-2">
+        <p className="text-sm font-semibold">Your households</p>
+        <p className="text-xs text-[var(--muted)]">Switch between households. Each household&apos;s data stays separate. The sample Maple Street household is demo data only.</p>
+        {households.slice().sort((a,b)=>a.createdAt.localeCompare(b.createdAt)).map(h => (
+          <div key={h.id} className="flex items-center gap-2 flex-wrap rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2">
+            <span className="font-medium text-sm flex-1 min-w-0 truncate">{h.name}{h.isDemo ? " (demo)" : ""}</span>
+            {h.id === household?.id
+              ? <span className="text-xs font-semibold text-[var(--accent)]">Active</span>
+              : <button type="button" className="btn btn-secondary btn-sm" onClick={()=>switchToHousehold(h.id)}>Switch</button>}
+            <button type="button" className="btn btn-ghost btn-sm text-red-600" disabled={households.length <= 1} onClick={()=>removeHousehold(h)}>Delete</button>
+          </div>
+        ))}
+        <div className="flex gap-2">
+          <Input aria-label="New household name" variant="secondary" className="input" value={newHouseholdName} onChange={e=>setNewHouseholdName(e.target.value)} placeholder="New household name" />
+          <button type="button" className="btn btn-secondary flex-none" onClick={createNewHousehold}>Create & switch</button>
+        </div>
+      </div>
       <div className="flex items-center justify-between gap-4 py-2 border-t border-[var(--line)]">
         <div><label htmlFor="settings-theme" className="font-medium text-sm">Theme</label><p className="text-xs text-[var(--muted)]">Light, dark, or follow system.</p></div>
         <select id="settings-theme" aria-label="Theme" className="input !w-auto" value={prefs.theme} onChange={e=>{ const theme=e.target.value as any; setPrefs({...prefs, theme}); savePreferences({theme}); }}>
@@ -370,10 +434,11 @@ function SettingsModal() {
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-secondary btn-sm" onClick={()=>{ closeModal(); openModal({type:"backup"}); }}>Backup & restore</button>
         <button className="btn btn-secondary btn-sm" onClick={()=>{ closeModal(); setActiveView("board"); }}>Open Board mode</button>
-        <button className="btn btn-secondary btn-sm" onClick={async()=>{ await simulateSync(DEFAULT_HOUSEHOLD_ID); alert("Sync complete (local-first). Configure NEXT_PUBLIC_API_URL for cloud sync."); }}>Sync now</button>
+        <button className="btn btn-secondary btn-sm" onClick={doSyncNow}>Sync now</button>
         <button className="btn btn-secondary btn-sm" onClick={async()=>{ await setMeta("onboarding_completed", false); window.location.reload(); }}>Re-run setup / Edit House</button>
         <button className="btn btn-ghost btn-sm" onClick={signOutLocal}>Sign out / local mode</button>
       </div>
+      {syncMsg && <p role="status" className="text-sm text-[var(--muted)] bg-[var(--surface-2)] border border-[var(--line)] rounded-xl px-3 py-2">{syncMsg}</p>}
       <p className="text-xs text-[var(--muted)]">Google sign-in is optional. Configure GOOGLE_CLIENT_ID/SECRET in the API env to enable it. The app works fully in local mode.</p>
     </div>
     <div className="border-t border-[var(--line)] pt-4">
@@ -386,7 +451,7 @@ function SettingsModal() {
 
 function InviteModal() {
   const { closeModal } = useAppStore();
-  const household = useLiveQuery(() => db.households.get(DEFAULT_HOUSEHOLD_ID), []);
+  const household = useLiveQuery(() => db.households.get(getActiveHouseholdIdSync()), []);
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -396,7 +461,7 @@ function InviteModal() {
     setBusy(true); setStatus("");
     try {
       const { addMember } = await import("@/lib/services");
-      await addMember(DEFAULT_HOUSEHOLD_ID, { name: to.split("@")[0], email: to, role: "member", color: "#B8A7D8" });
+      await addMember(getActiveHouseholdIdSync(), { name: to.split("@")[0], email: to, role: "member", color: "#B8A7D8" });
       const { apiBase, sendInviteEmail } = await import("@/lib/api");
       if (apiBase()) {
         const r = await sendInviteEmail({ to, householdName: household?.name });
@@ -420,6 +485,8 @@ function BackupModal() {
   const [passphrase, setPassphrase] = useState("");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<{ createdAt: string | null; householdId: string | null; total: number; households: { id: string; name?: string }[] } | null>(null);
   async function doExport() {
     if (passphrase.length < 8) { setStatus("Use a passphrase of at least 8 characters."); return; }
     setBusy(true); setStatus("");
@@ -432,12 +499,24 @@ function BackupModal() {
     const input = document.createElement("input"); input.type="file"; input.accept=".backup,.json";
     input.onchange = async () => {
       const file = input.files?.[0]; if(!file) return;
-      setBusy(true); setStatus("");
-      try { await importBackup(file, passphrase); setStatus("Backup restored. Reloading..."); setTimeout(()=>window.location.reload(), 800); }
-      catch(e:any){ setStatus(`Restore failed: ${e?.message||"unknown error"}`); }
+      setBusy(true); setStatus(""); setPreview(null); setPendingFile(null);
+      try {
+        const p = await previewBackup(file, passphrase);
+        setPendingFile(file);
+        setPreview(p);
+        setStatus("Review this backup, then confirm restore. Nothing has been changed yet.");
+      }
+      catch(e:any){ setStatus(`Could not read backup: ${e?.message||"unknown error"}`); }
       finally { setBusy(false); }
     };
     input.click();
+  }
+  async function confirmImport() {
+    if (!pendingFile) return;
+    setBusy(true); setStatus("");
+    try { await importBackup(pendingFile, passphrase); setStatus("Backup restored. Reloading..."); setTimeout(()=>window.location.reload(), 800); }
+    catch(e:any){ setStatus(`Restore failed: ${e?.message||"unknown error"}`); }
+    finally { setBusy(false); }
   }
   return (<div className="space-y-4">
     <h2 className="text-2xl font-semibold pr-8 display-serif">Backup & restore</h2>
@@ -447,6 +526,17 @@ function BackupModal() {
       <button className="btn btn-primary" onClick={doExport} disabled={busy}>{busy?"Working...":"Export encrypted backup"}</button>
       <button className="btn btn-secondary" onClick={doImport} disabled={busy}>Restore from backup</button>
     </div>
+    {preview && pendingFile && (
+      <div role="group" aria-label="Backup preview" className="rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-3 space-y-2">
+        <p className="text-sm font-semibold">Backup preview — {pendingFile.name}</p>
+        <p className="text-sm text-[var(--muted)]">Created {preview.createdAt ? new Date(preview.createdAt).toLocaleString() : "unknown"} · contains {preview.total} record(s) across {preview.households.length} household(s){preview.households.length ? `: ${preview.households.map(h => h.name || h.id).join(", ")}` : ""}.</p>
+        <p className="text-sm text-red-700">Restoring replaces ALL current local data with this backup. This cannot be undone.</p>
+        <div className="flex gap-2 flex-wrap">
+          <button className="btn btn-primary btn-sm" onClick={confirmImport} disabled={busy}>{busy ? "Restoring…" : "Yes, restore this backup"}</button>
+          <button className="btn btn-ghost btn-sm" disabled={busy} onClick={()=>{ setPreview(null); setPendingFile(null); setStatus("Restore cancelled. Nothing was changed."); }}>Cancel</button>
+        </div>
+      </div>
+    )}
     {status && <p className="text-sm text-[var(--muted)] bg-black/[0.03] p-3 rounded-xl">{status}</p>}
     <p className="text-xs text-[var(--muted)]">Important: if you lose the passphrase, the encrypted backup cannot be recovered. Store it safely.</p>
   </div>);
@@ -457,16 +547,16 @@ function BackupModal() {
 function SearchModal() {
   const { closeModal, openModule } = useAppStore();
   const [q, setQ] = useState("");
-  const notes = useLiveRows(() => db.notes.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
-  const chores = useLiveRows(() => db.chores.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
-  const shopping = useLiveRows(() => db.shopping.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
-  const bills = useLiveRows(() => db.bills.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
-  const txs = useLiveRows(() => db.transactions.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
-  const recipes = useLiveRows(() => db.recipes.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
-  const trips = useLiveRows(() => db.trips.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
-  const docs = useLiveRows(() => db.documents.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
-  const inventory = useLiveRows(() => db.inventory.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
-  const contacts = useLiveRows(() => db.contacts.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
+  const notes = useLiveRows(() => db.notes.where("householdId").equals(getActiveHouseholdIdSync()).toArray());
+  const chores = useLiveRows(() => db.chores.where("householdId").equals(getActiveHouseholdIdSync()).toArray());
+  const shopping = useLiveRows(() => db.shopping.where("householdId").equals(getActiveHouseholdIdSync()).toArray());
+  const bills = useLiveRows(() => db.bills.where("householdId").equals(getActiveHouseholdIdSync()).toArray());
+  const txs = useLiveRows(() => db.transactions.where("householdId").equals(getActiveHouseholdIdSync()).toArray());
+  const recipes = useLiveRows(() => db.recipes.where("householdId").equals(getActiveHouseholdIdSync()).toArray());
+  const trips = useLiveRows(() => db.trips.where("householdId").equals(getActiveHouseholdIdSync()).toArray());
+  const docs = useLiveRows(() => db.documents.where("householdId").equals(getActiveHouseholdIdSync()).toArray());
+  const inventory = useLiveRows(() => db.inventory.where("householdId").equals(getActiveHouseholdIdSync()).toArray());
+  const contacts = useLiveRows(() => db.contacts.where("householdId").equals(getActiveHouseholdIdSync()).toArray());
   const term = q.trim().toLowerCase();
   const results = useMemo(() => {
     if (!term) return [] as { kind: string; label: string; module: ModuleId }[];

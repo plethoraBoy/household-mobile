@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, DEFAULT_HOUSEHOLD_ID } from "@/lib/db";
+import { db, getActiveHouseholdIdSync } from "@/lib/db";
 import { useAppStore } from "@/store/useAppStore";
-import { toggleChore, toggleShoppingItem, markBillPaid, savePreferences, addLowStockToShopping, createShoppingItem } from "@/lib/services";
+import { toggleChore, toggleShoppingItem, markBillPaid, savePreferences, addLowStockToShopping, createShoppingItem, computeBillStatus } from "@/lib/services";
 import { cn, formatTimeLabel, humanCountdown, isSameDay, todayKey } from "@/lib/utils";
-import { formatMoneyMinor, monthKey, isLowStock, isExpiringSoon } from "@household/shared";
+import { formatMoneyMinor, monthKey, isLowStock, isExpiringSoon, expandEventOccurrences } from "@household/shared";
 import { Plus, ChevronRight, CheckCircle2, Circle, Clock, MapPin, ShoppingCart, Receipt, Sparkles, CalendarDays, Wallet, TrendingUp, PiggyBank, Package, Plane, Ticket, Wrench, Search, Settings2, X } from "lucide-react";
 import { motion } from "framer-motion";
 import { Button } from "@heroui/react";
@@ -34,21 +34,21 @@ export function TodayView() {
     const interval = setInterval(() => setNow(Date.now()), 60_000);
     return () => { clearTimeout(initial); clearInterval(interval); };
   }, []);
-  const members = useLiveQuery(() => db.members.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const household = useLiveQuery(() => db.households.get(DEFAULT_HOUSEHOLD_ID), []);
-  const events = useLiveQuery(() => db.events.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const chores = useLiveQuery(() => db.chores.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const shopping = useLiveQuery(() => db.shopping.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const bills = useLiveQuery(() => db.bills.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const txs = useLiveQuery(() => db.transactions.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const budgets = useLiveQuery(() => db.budgets.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const savings = useLiveQuery(() => db.savings.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const trips = useLiveQuery(() => db.trips.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const tickets = useLiveQuery(() => db.tickets.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const packages = useLiveQuery(() => db.packages.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const inventory = useLiveQuery(() => db.inventory.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const maintenance = useLiveQuery(() => db.maintenance.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const activity = useLiveQuery(() => db.activity.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).reverse().sortBy("createdAt"), []) ?? [];
+  const members = useLiveQuery(() => db.members.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const household = useLiveQuery(() => db.households.get(getActiveHouseholdIdSync()), []);
+  const events = useLiveQuery(() => db.events.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const chores = useLiveQuery(() => db.chores.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const shopping = useLiveQuery(() => db.shopping.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const bills = useLiveQuery(() => db.bills.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const txs = useLiveQuery(() => db.transactions.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const budgets = useLiveQuery(() => db.budgets.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const savings = useLiveQuery(() => db.savings.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const trips = useLiveQuery(() => db.trips.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const tickets = useLiveQuery(() => db.tickets.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const packages = useLiveQuery(() => db.packages.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const inventory = useLiveQuery(() => db.inventory.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const maintenance = useLiveQuery(() => db.maintenance.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const activity = useLiveQuery(() => db.activity.where("householdId").equals(getActiveHouseholdIdSync()).reverse().sortBy("createdAt"), []) ?? [];
 
   const currency = household?.currency || "INR";
   const locale = prefs.locale || "en-IN";
@@ -61,10 +61,16 @@ export function TodayView() {
   const byMember = <T extends { assigneeIds?: string[]; memberId?: string | null; assigneeId?: string | null }>(rows: T[]) =>
     selectedMemberId === "all" ? rows : rows.filter(r => r.assigneeIds?.includes(selectedMemberId) || r.memberId === selectedMemberId || r.assigneeId === selectedMemberId);
 
-  const filteredEvents = byMember(events.filter(e => !e.deletedAt))
+  const expandedEvents = byMember(events.filter(e => !e.deletedAt)).flatMap(e => {
+    const from = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const to = new Date(from.getTime() + 31 * 86400000);
+    return expandEventOccurrences(e, from.toISOString(), to.toISOString()).map(o => ({ ...e, start: o.start, end: o.end }));
+  });
+  const filteredEvents = expandedEvents
     .filter(e => isSameDay(new Date(e.start), today))
     .sort((a,b) => a.start.localeCompare(b.start));
-  const upcomingEvents = byMember(events.filter(e => !e.deletedAt && new Date(e.start).getTime() >= now))
+  const upcomingEvents = expandedEvents
+    .filter(e => new Date(e.start).getTime() >= now)
     .sort((a,b) => a.start.localeCompare(b.start)).slice(0, 4);
   const nextEvent = filteredEvents.find(e => new Date(e.end).getTime() >= now) || upcomingEvents[0];
   const todaysChores = byMember(chores.filter(c => !c.deletedAt))
@@ -73,39 +79,42 @@ export function TodayView() {
   const doneToday = todaysChores.filter(c => c.status === "done").length;
 
   const thisMonth = monthKey(today);
-  const monthTxsAll = txs.filter(t => !t.deletedAt && monthKey(t.date) === thisMonth);
-  const monthTxs = selectedMemberId === "all" ? monthTxsAll : monthTxsAll.filter(t => t.memberId === selectedMemberId || t.type !== "expense");
+  const monthTxsAll = txs.filter(t => !t.deletedAt && monthKey(t.date) === thisMonth && t.currency === currency);
+  const monthTxs = selectedMemberId === "all" ? monthTxsAll : monthTxsAll.filter(t => t.memberId === selectedMemberId);
   const spent = monthTxs.filter(t => t.type === "expense").reduce((s,t)=>s+t.amountMinor,0);
   const income = monthTxs.filter(t => t.type === "income").reduce((s,t)=>s+t.amountMinor,0);
-  const activeBills = bills.filter(b => !b.deletedAt && b.status !== "paid");
+  // Derive bill status from due dates (stored status can go stale overnight).
+  const activeBills = bills.filter(b => !b.deletedAt && b.status !== "paid" && b.currency === currency)
+    .map(b => ({ ...b, status: computeBillStatus(b.dueDate, false, household?.timezone) }));
   const overdueBills = activeBills.filter(b => b.status === "overdue");
   const upcomingBillsTotal = activeBills.reduce((s,b)=>s+b.amountMinor,0);
+  const billsDueThisMonthTotal = activeBills.filter(b => b.dueDate <= `${thisMonth}-31`).reduce((s,b)=>s+b.amountMinor,0);
   const hasIncomeData = income > 0;
-  const remaining = hasIncomeData ? income - spent - upcomingBillsTotal : null;
+  const remaining = hasIncomeData ? income - spent - billsDueThisMonthTotal : null;
   const outstandingChores = byMember(chores.filter(c => !c.deletedAt && c.status !== "done"));
   const activeShopping = shopping.filter(s => !s.deletedAt && !s.bought).slice(-6).reverse();
   const lowStock = inventory.filter(i => !i.deletedAt && isLowStock(i.quantity, i.minStock));
   const expiring = inventory.filter(i => !i.deletedAt && isExpiringSoon(i.expiryDate));
   const overdueChores = chores.filter(c => !c.deletedAt && c.status !== "done" && c.dueDate && c.dueDate < todayStr);
   const activeSavings = savings.filter(s => !s.deletedAt);
-  const monthBudgets = budgets.filter(b => !b.deletedAt && b.month === thisMonth);
+  const monthBudgets = budgets.filter(b => !b.deletedAt && b.month === thisMonth && b.currency === currency);
   const budgetLimit = monthBudgets.reduce((s,b)=>s+b.limitMinor,0);
-  const budgetSpent = monthBudgets.reduce((s,b)=>s+b.spentMinor,0);
+  const budgetSpent = monthBudgets.reduce((s,b)=>s + monthTxsAll.filter(t => t.type === "expense" && t.category.toLowerCase() === b.category.toLowerCase()).reduce((x,t)=>x+t.amountMinor,0),0);
 
   // Charts (real data only)
   const last6Months = Array.from({ length: 6 }, (_, i) => {
     const d = new Date(today.getFullYear(), today.getMonth() - (5 - i), 1);
     const key = monthKey(d);
-    const rows = txs.filter(t => !t.deletedAt && monthKey(t.date) === key);
+    const rows = txs.filter(t => !t.deletedAt && monthKey(t.date) === key && t.currency === currency);
     return { label: d.toLocaleDateString("en-US", { month: "short" }), income: rows.filter(t=>t.type==="income").reduce((s,t)=>s+t.amountMinor,0)/100, expense: rows.filter(t=>t.type==="expense").reduce((s,t)=>s+t.amountMinor,0)/100 };
   });
   const byCategory = new Map<string, number>();
-  for (const t of txs.filter(t => !t.deletedAt && t.type === "expense" && monthKey(t.date) === thisMonth)) byCategory.set(t.category, (byCategory.get(t.category) ?? 0) + t.amountMinor/100);
+  for (const t of txs.filter(t => !t.deletedAt && t.type === "expense" && monthKey(t.date) === thisMonth && t.currency === currency)) byCategory.set(t.category, (byCategory.get(t.category) ?? 0) + t.amountMinor/100);
   const categoryData = [...byCategory.entries()].map(([name, value]) => ({ name, value })).sort((a,b)=>b.value-a.value).slice(0, 6);
   const weekly = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(now - (6 - i) * 86400000);
     const key = todayKey(d);
-    return { label: d.toLocaleDateString("en-US", { weekday: "short" }), spent: txs.filter(t => !t.deletedAt && t.type === "expense" && t.date === key).reduce((s,t)=>s+t.amountMinor,0)/100 };
+    return { label: d.toLocaleDateString("en-US", { weekday: "short" }), spent: txs.filter(t => !t.deletedAt && t.type === "expense" && t.date === key && t.currency === currency).reduce((s,t)=>s+t.amountMinor,0)/100 };
   });
 
   function mask(v: string) { return prefs.privacyMode ? "••••" : v; }
@@ -119,7 +128,7 @@ export function TodayView() {
     { label: "Today's events", value: String(filteredEvents.length), sub: nextEvent ? humanCountdown(nextEvent.start) : "Nothing on", icon: CalendarDays, onClick: () => useAppStore.getState().setActiveView("calendar") },
     { label: "Pending chores", value: String(outstandingChores.length), sub: overdueChores.length ? `${overdueChores.length} overdue` : "On track", icon: CheckCircle2, onClick: () => openModule("chores"), danger: overdueChores.length > 0 },
     { label: "Chores done today", value: String(doneToday), sub: todaysChores.length ? `${doneToday}/${todaysChores.length} complete` : "None due", icon: Circle, onClick: () => openModule("chores") },
-    { label: "Bills due soon", value: String(activeBills.length), sub: overdueBills.length ? `${overdueBills.length} overdue` : money(upcomingBillsTotal) + " outstanding", icon: Receipt, onClick: () => openModule("bills"), danger: overdueBills.length > 0 },
+    { label: "Bills due soon", value: String(activeBills.filter(b=>b.status==="due"||b.status==="overdue").length), sub: overdueBills.length ? `${overdueBills.length} overdue · ${money(upcomingBillsTotal)} outstanding` : money(upcomingBillsTotal) + " outstanding", icon: Receipt, onClick: () => openModule("bills"), danger: overdueBills.length > 0 },
     { label: "Shopping items", value: String(shopping.filter(s=>!s.deletedAt && !s.bought).length), sub: lowStock.length ? `${lowStock.length} low in pantry` : "Pantry OK", icon: ShoppingCart, onClick: () => openModule("shopping") },
     { label: "Spent this month", value: money(spent), sub: `${money(income)} income`, icon: Wallet, onClick: () => openModule("money") },
     { label: "Budget remaining", value: budgetLimit ? money(Math.max(0, budgetLimit - budgetSpent)) : "No budget set", sub: budgetLimit ? `${money(budgetSpent)} of ${money(budgetLimit)}` : "Set one in Budgets", icon: TrendingUp, onClick: () => openModule("budgets") },
@@ -319,26 +328,26 @@ export function TodayView() {
 function SearchResults({ query }: { query: string }) {
   const { openModule, setActiveView } = useAppStore();
   const q = query.toLowerCase();
-  const chores = useLiveQuery(() => db.chores.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const shopping = useLiveQuery(() => db.shopping.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const events = useLiveQuery(() => db.events.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const notes = useLiveQuery(() => db.notes.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const recipes = useLiveQuery(() => db.recipes.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const bills = useLiveQuery(() => db.bills.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const txs = useLiveQuery(() => db.transactions.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const trips = useLiveQuery(() => db.trips.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const packages = useLiveQuery(() => db.packages.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const inventory = useLiveQuery(() => db.inventory.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const habits = useLiveQuery(() => db.habits.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const accounts = useLiveQuery(() => db.accounts.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const subs = useLiveQuery(() => db.subscriptions.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const docs = useLiveQuery(() => db.documents.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const maint = useLiveQuery(() => db.maintenance.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const mealPlan = useLiveQuery(() => db.mealPlan.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const tickets = useLiveQuery(() => db.tickets.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const contacts = useLiveQuery(() => db.contacts.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const vehicles = useLiveQuery(() => db.vehicles.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
-  const pets = useLiveQuery(() => db.pets.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray(), []) ?? [];
+  const chores = useLiveQuery(() => db.chores.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const shopping = useLiveQuery(() => db.shopping.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const events = useLiveQuery(() => db.events.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const notes = useLiveQuery(() => db.notes.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const recipes = useLiveQuery(() => db.recipes.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const bills = useLiveQuery(() => db.bills.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const txs = useLiveQuery(() => db.transactions.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const trips = useLiveQuery(() => db.trips.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const packages = useLiveQuery(() => db.packages.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const inventory = useLiveQuery(() => db.inventory.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const habits = useLiveQuery(() => db.habits.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const accounts = useLiveQuery(() => db.accounts.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const subs = useLiveQuery(() => db.subscriptions.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const docs = useLiveQuery(() => db.documents.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const maint = useLiveQuery(() => db.maintenance.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const mealPlan = useLiveQuery(() => db.mealPlan.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const tickets = useLiveQuery(() => db.tickets.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const contacts = useLiveQuery(() => db.contacts.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const vehicles = useLiveQuery(() => db.vehicles.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
+  const pets = useLiveQuery(() => db.pets.where("householdId").equals(getActiveHouseholdIdSync()).toArray(), []) ?? [];
   const results: { label: string; title: string; sub: string; module: any }[] = [
     ...chores.filter(c=>!c.deletedAt && c.title.toLowerCase().includes(q)).map(c=>({label:"Chore", title:c.title, sub:c.status, module:"chores" as any})),
     ...shopping.filter(c=>!c.deletedAt && c.name.toLowerCase().includes(q)).map(c=>({label:"Shopping", title:c.name, sub:c.category, module:"shopping" as any})),

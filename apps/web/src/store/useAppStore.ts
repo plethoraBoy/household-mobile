@@ -24,6 +24,8 @@ type ModalState =
   | { type: "aiAction"; draft?: any };
 
 interface AppState {
+  householdId: string | null;
+  setHouseholdId: (id: string | null) => void;
   ready: boolean;
   activeView: ActiveView;
   activeModule: ModuleId;
@@ -45,6 +47,8 @@ interface AppState {
 }
 
 export const useAppStore = create<AppState>((set) => ({
+  householdId: null,
+  setHouseholdId: (id) => set({ householdId: id }),
   ready: false,
   activeView: "today",
   activeModule: "money",

@@ -1,4 +1,4 @@
-import { db, DEFAULT_HOUSEHOLD_ID } from "./db";
+import { db, getActiveHouseholdIdSync, initActiveHousehold } from "./db";
 import { nowIso } from "./utils";
 
 type BackupEnvelope = {
@@ -12,6 +12,20 @@ type BackupEnvelope = {
   ivB64: string;
   cipherB64: string;
 };
+
+export const MAX_BACKUP_BYTES = 64 * 1024 * 1024;
+const MIN_ITERATIONS = 10_000;
+const MAX_ITERATIONS = 2_000_000;
+
+const BACKUP_TABLE_KEYS = [
+  "households", "members", "events", "chores", "shopping", "notes", "recipes", "transactions",
+  "bills", "budgets", "savings", "trips", "tickets", "packages", "inventory", "mealPlan",
+  "maintenance", "documents", "sharedExpenses", "settlements", "habits", "habitCompletions",
+  "accounts", "subscriptions", "utilityAccounts", "utilityReadings", "contacts", "notifications",
+  "vehicles", "pets", "petCare", "activity", "meta",
+] as const;
+type BackupTableKey = (typeof BACKUP_TABLE_KEYS)[number];
+type BackupPayload = { exportedAt?: string; householdId?: string } & Partial<Record<BackupTableKey, unknown[]>>;
 
 function b64(bytes: ArrayBuffer | Uint8Array) {
   const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -33,44 +47,85 @@ async function deriveKey(passphrase: string, salt: Uint8Array, iterations: numbe
   );
 }
 
-export async function exportBackup(passphrase: string) {
-  const payload = {
-    exportedAt: nowIso(),
-    householdId: DEFAULT_HOUSEHOLD_ID,
-    households: await db.households.toArray(),
-    members: await db.members.toArray(),
-    events: await db.events.toArray(),
-    chores: await db.chores.toArray(),
-    shopping: await db.shopping.toArray(),
-    notes: await db.notes.toArray(),
-    recipes: await db.recipes.toArray(),
-    transactions: await db.transactions.toArray(),
-    bills: await db.bills.toArray(),
-    budgets: await db.budgets.toArray(),
-    savings: await db.savings.toArray(),
-    trips: await db.trips.toArray(),
-    tickets: await db.tickets.toArray(),
-    packages: await db.packages.toArray(),
-    inventory: await db.inventory.toArray(),
-    mealPlan: await db.mealPlan.toArray(),
-    maintenance: await db.maintenance.toArray(),
-    documents: await db.documents.toArray(),
-    sharedExpenses: await db.sharedExpenses.toArray(),
-    settlements: await db.settlements.toArray(),
-    habits: await db.habits.toArray(),
-    habitCompletions: await db.habitCompletions.toArray(),
-    accounts: await db.accounts.toArray(),
-    subscriptions: await db.subscriptions.toArray(),
-    utilityAccounts: await db.utilityAccounts.toArray(),
-    utilityReadings: await db.utilityReadings.toArray(),
-    contacts: await db.contacts.toArray(),
-    notifications: await db.notifications.toArray(),
-    vehicles: await db.vehicles.toArray(),
-    pets: await db.pets.toArray(),
-    petCare: await db.petCare.toArray(),
-    activity: await db.activity.toArray(),
-    meta: await db.meta.toArray(),
+/** Strict envelope validation. Runs before any key derivation or decryption. */
+export function validateBackupEnvelope(raw: unknown): BackupEnvelope {
+  if (!raw || typeof raw !== "object") throw new Error("This file is not a Household OS backup.");
+  const e = raw as Record<string, unknown>;
+  if (e.format !== "household-os-backup" || e.version !== 1) throw new Error("Unsupported backup format.");
+  if (e.kdf !== "PBKDF2-SHA256") throw new Error("Unsupported backup encryption.");
+  const iterations = e.iterations;
+  if (typeof iterations !== "number" || !Number.isInteger(iterations) || iterations < MIN_ITERATIONS || iterations > MAX_ITERATIONS) {
+    throw new Error("Backup key-derivation parameters are invalid or unsafe.");
+  }
+  for (const field of ["saltB64", "ivB64", "cipherB64"] as const) {
+    if (typeof e[field] !== "string" || (e[field] as string).length === 0) throw new Error(`Backup is missing ${field}.`);
+  }
+  let salt: Uint8Array, iv: Uint8Array, cipher: Uint8Array;
+  try {
+    salt = unb64(e.saltB64 as string); iv = unb64(e.ivB64 as string); cipher = unb64(e.cipherB64 as string);
+  } catch {
+    throw new Error("Backup encoding is corrupted.");
+  }
+  if (salt.length < 8 || salt.length > 64) throw new Error("Backup salt is invalid.");
+  if (iv.length !== 12) throw new Error("Backup IV is invalid.");
+  if (cipher.length === 0 || cipher.length > MAX_BACKUP_BYTES) throw new Error("Backup payload size is invalid.");
+  return {
+    format: "household-os-backup", version: 1,
+    createdAt: typeof e.createdAt === "string" ? e.createdAt : "",
+    householdId: typeof e.householdId === "string" ? e.householdId : "",
+    kdf: "PBKDF2-SHA256", iterations,
+    saltB64: e.saltB64 as string, ivB64: e.ivB64 as string, cipherB64: e.cipherB64 as string,
   };
+}
+
+/** Validates decrypted payload shape before anything is restored. */
+export function validateBackupPayload(raw: unknown): BackupPayload {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Backup contents are corrupted.");
+  const p = raw as Record<string, unknown>;
+  const out: BackupPayload = {};
+  if (typeof p.exportedAt === "string") out.exportedAt = p.exportedAt;
+  if (typeof p.householdId === "string") out.householdId = p.householdId;
+  for (const key of BACKUP_TABLE_KEYS) {
+    const value = p[key];
+    if (value === undefined) continue;
+    if (!Array.isArray(value)) throw new Error(`Backup section "${key}" is corrupted.`);
+    for (const row of value) {
+      if (!row || typeof row !== "object") throw new Error(`Backup section "${key}" contains an invalid record.`);
+      // meta rows are keyed by `key`; every other table by `id`.
+      const keyField = key === "meta" ? (row as { key?: unknown }).key : (row as { id?: unknown }).id;
+      if (typeof keyField !== "string") throw new Error(`Backup section "${key}" contains an invalid record.`);
+    }
+    out[key] = value;
+  }
+  if (!out.households?.length) throw new Error("Backup contains no household to restore.");
+  return out;
+}
+
+async function decryptBackup(envelope: BackupEnvelope, passphrase: string): Promise<BackupPayload> {
+  const salt = unb64(envelope.saltB64);
+  const iv = unb64(envelope.ivB64);
+  const cipher = unb64(envelope.cipherB64);
+  const key = await deriveKey(passphrase, salt, envelope.iterations);
+  let plaintext: ArrayBuffer;
+  try {
+    plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: iv as BufferSource }, key, cipher as BufferSource);
+  } catch {
+    throw new Error("Wrong passphrase or corrupted backup.");
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder().decode(plaintext));
+  } catch {
+    throw new Error("Backup contents are corrupted.");
+  }
+  return validateBackupPayload(parsed);
+}
+
+export async function exportBackup(passphrase: string, householdId: string = getActiveHouseholdIdSync()) {
+  const payload: BackupPayload = { exportedAt: nowIso(), householdId } as BackupPayload;
+  for (const key of BACKUP_TABLE_KEYS) {
+    payload[key] = await (db as any)[key].toArray();
+  }
   const plaintext = new TextEncoder().encode(JSON.stringify(payload));
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -81,7 +136,7 @@ export async function exportBackup(passphrase: string) {
     format: "household-os-backup",
     version: 1,
     createdAt: nowIso(),
-    householdId: DEFAULT_HOUSEHOLD_ID,
+    householdId,
     kdf: "PBKDF2-SHA256",
     iterations,
     saltB64: b64(salt),
@@ -92,63 +147,48 @@ export async function exportBackup(passphrase: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `maple-street-backup-${new Date().toISOString().slice(0,10)}.backup`;
+  a.download = `householdos-backup-${new Date().toISOString().slice(0,10)}.backup`;
   a.click();
   URL.revokeObjectURL(url);
 }
 
+/** Decrypts and validates a backup WITHOUT changing local data. */
+export async function previewBackup(file: File, passphrase: string) {
+  if (file.size > MAX_BACKUP_BYTES) throw new Error("Backup file is too large.");
+  const envelope = validateBackupEnvelope(JSON.parse(await file.text()));
+  const payload = await decryptBackup(envelope, passphrase);
+  const counts: Partial<Record<BackupTableKey, number>> = {};
+  let total = 0;
+  for (const key of BACKUP_TABLE_KEYS) {
+    const n = payload[key]?.length ?? 0;
+    if (n) counts[key] = n;
+    total += n;
+  }
+  return {
+    createdAt: envelope.createdAt || payload.exportedAt || null,
+    householdId: envelope.householdId || payload.householdId || null,
+    households: (payload.households ?? []) as unknown as { id: string; name?: string }[],
+    counts,
+    total,
+  };
+}
+
 export async function importBackup(file: File, passphrase: string) {
-  const text = await file.text();
-  const envelope = JSON.parse(text) as BackupEnvelope;
-  if (envelope.format !== "household-os-backup" || envelope.version !== 1) {
-    throw new Error("Unsupported backup format.");
-  }
-  const salt = unb64(envelope.saltB64);
-  const iv = unb64(envelope.ivB64);
-  const cipher = unb64(envelope.cipherB64);
-  const key = await deriveKey(passphrase, salt, envelope.iterations || 210000);
-  let plaintext: ArrayBuffer;
-  try {
-    plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: iv as BufferSource }, key, cipher as BufferSource);
-  } catch {
-    throw new Error("Wrong passphrase or corrupted backup.");
-  }
-  const payload = JSON.parse(new TextDecoder().decode(plaintext));
-  // Restore (replace local data). This is explicit user action.
-  await db.transaction("rw", [db.households, db.members, db.events, db.chores, db.shopping, db.notes, db.recipes, db.transactions, db.bills, db.budgets, db.savings, db.trips, db.tickets, db.packages, db.inventory, db.mealPlan, db.maintenance, db.documents, db.sharedExpenses, db.settlements, db.habits, db.habitCompletions, db.accounts, db.subscriptions, db.utilityAccounts, db.utilityReadings, db.contacts, db.notifications, db.vehicles, db.pets, db.petCare, db.activity, db.meta, db.syncQueue], async () => {
-    await Promise.all([db.households.clear(), db.members.clear(), db.events.clear(), db.chores.clear(), db.shopping.clear(), db.notes.clear(), db.recipes.clear(), db.transactions.clear(), db.bills.clear(), db.budgets.clear(), db.savings.clear(), db.trips.clear(), db.tickets.clear(), db.packages.clear(), db.inventory.clear(), db.mealPlan.clear(), db.maintenance.clear(), db.documents.clear(), db.sharedExpenses.clear(), db.settlements.clear(), db.habits.clear(), db.habitCompletions.clear(), db.accounts.clear(), db.subscriptions.clear(), db.utilityAccounts.clear(), db.utilityReadings.clear(), db.contacts.clear(), db.notifications.clear(), db.vehicles.clear(), db.pets.clear(), db.petCare.clear(), db.activity.clear(), db.meta.clear(), db.syncQueue.clear()]);
-    if (payload.households) await db.households.bulkPut(payload.households);
-    if (payload.members) await db.members.bulkPut(payload.members);
-    if (payload.events) await db.events.bulkPut(payload.events);
-    if (payload.chores) await db.chores.bulkPut(payload.chores);
-    if (payload.shopping) await db.shopping.bulkPut(payload.shopping);
-    if (payload.notes) await db.notes.bulkPut(payload.notes);
-    if (payload.recipes) await db.recipes.bulkPut(payload.recipes);
-    if (payload.transactions) await db.transactions.bulkPut(payload.transactions);
-    if (payload.bills) await db.bills.bulkPut(payload.bills);
-    if (payload.budgets) await db.budgets.bulkPut(payload.budgets);
-    if (payload.savings) await db.savings.bulkPut(payload.savings);
-    if (payload.trips) await db.trips.bulkPut(payload.trips);
-    if (payload.tickets) await db.tickets.bulkPut(payload.tickets);
-    if (payload.packages) await db.packages.bulkPut(payload.packages);
-    if (payload.inventory) await db.inventory.bulkPut(payload.inventory);
-    if (payload.mealPlan) await db.mealPlan.bulkPut(payload.mealPlan);
-    if (payload.maintenance) await db.maintenance.bulkPut(payload.maintenance);
-    if (payload.documents) await db.documents.bulkPut(payload.documents);
-    if (payload.sharedExpenses) await db.sharedExpenses.bulkPut(payload.sharedExpenses);
-    if (payload.settlements) await db.settlements.bulkPut(payload.settlements);
-    if (payload.habits) await db.habits.bulkPut(payload.habits);
-    if (payload.habitCompletions) await db.habitCompletions.bulkPut(payload.habitCompletions);
-    if (payload.accounts) await db.accounts.bulkPut(payload.accounts);
-    if (payload.subscriptions) await db.subscriptions.bulkPut(payload.subscriptions);
-    if (payload.utilityAccounts) await db.utilityAccounts.bulkPut(payload.utilityAccounts);
-    if (payload.utilityReadings) await db.utilityReadings.bulkPut(payload.utilityReadings);
-    if (payload.contacts) await db.contacts.bulkPut(payload.contacts);
-    if (payload.notifications) await db.notifications.bulkPut(payload.notifications);
-    if (payload.vehicles) await db.vehicles.bulkPut(payload.vehicles);
-    if (payload.pets) await db.pets.bulkPut(payload.pets);
-    if (payload.petCare) await db.petCare.bulkPut(payload.petCare);
-    if (payload.activity) await db.activity.bulkPut(payload.activity);
-    if (payload.meta) await db.meta.bulkPut(payload.meta);
+  if (file.size > MAX_BACKUP_BYTES) throw new Error("Backup file is too large.");
+  const envelope = validateBackupEnvelope(JSON.parse(await file.text()));
+  // Fully decrypt + validate BEFORE deleting anything. The restore below runs
+  // in a single transaction, so a failure mid-restore rolls back instead of
+  // leaving an empty database.
+  const payload = await decryptBackup(envelope, passphrase);
+  const tables = BACKUP_TABLE_KEYS.map(k => (db as any)[k]);
+  await db.transaction("rw", [...tables, db.syncQueue], async () => {
+    for (const t of tables) await t.clear();
+    await db.syncQueue.clear();
+    for (const key of BACKUP_TABLE_KEYS) {
+      const rows = payload[key];
+      if (rows?.length) await (db as any)[key].bulkPut(rows);
+    }
   });
+  // Re-resolve the active household from the restored data.
+  await initActiveHousehold();
 }

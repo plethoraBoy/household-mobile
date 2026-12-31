@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, DEFAULT_HOUSEHOLD_ID } from "@/lib/db";
+import { db, getActiveHouseholdIdSync } from "@/lib/db";
 import { useAppStore } from "@/store/useAppStore";
 import { toggleChore, updateChore, toggleShoppingItem, markBillPaid, createChore } from "@/lib/services";
 import { cn } from "@/lib/utils";
@@ -30,12 +30,12 @@ type Card = { id: string; kind: "chore" | "bill" | "shopping" | "note" | "trip";
 
 export function BoardView() {
   const { prefs } = useAppStore();
-  const members = useLiveRows(() => db.members.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
-  const chores = useLiveRows(() => db.chores.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
-  const bills = useLiveRows(() => db.bills.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
-  const shopping = useLiveRows(() => db.shopping.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
-  const notes = useLiveRows(() => db.notes.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
-  const trips = useLiveRows(() => db.trips.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray());
+  const members = useLiveRows(() => db.members.where("householdId").equals(getActiveHouseholdIdSync()).toArray());
+  const chores = useLiveRows(() => db.chores.where("householdId").equals(getActiveHouseholdIdSync()).toArray());
+  const bills = useLiveRows(() => db.bills.where("householdId").equals(getActiveHouseholdIdSync()).toArray());
+  const shopping = useLiveRows(() => db.shopping.where("householdId").equals(getActiveHouseholdIdSync()).toArray());
+  const notes = useLiveRows(() => db.notes.where("householdId").equals(getActiveHouseholdIdSync()).toArray());
+  const trips = useLiveRows(() => db.trips.where("householdId").equals(getActiveHouseholdIdSync()).toArray());
   const [drag, setDrag] = useState<Card | null>(null);
   const [quickAdd, setQuickAdd] = useState("");
   const [filter, setFilter] = useState("");

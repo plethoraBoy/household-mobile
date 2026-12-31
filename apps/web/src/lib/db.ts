@@ -88,6 +88,13 @@ export class HouseholdDB extends Dexie {
       pets: "id, householdId, nextVetDate, updatedAt",
       petCare: "id, householdId, petId, date, updatedAt",
     });
+
+    // v4: additive indexes only — account-scoped transactions/transfers and demo flag.
+    // Existing records are preserved untouched (missing fields read as unassigned).
+    this.version(4).stores({
+      households: "id, name, isDemo",
+      transactions: "id, householdId, date, type, category, memberId, billId, accountId, transferGroupId, updatedAt",
+    });
   }
 }
 
@@ -101,7 +108,56 @@ export async function setMeta(key: string, value: unknown) {
   await db.meta.put({ key, value });
 }
 
-export const DEFAULT_HOUSEHOLD_ID = "hh_maple";
+/* ---------- Active household context (multi-household) ---------- */
+let activeHouseholdIdCache: string | null = null;
+
+/** Synchronous accessor for render/query code. Warmed by initActiveHousehold() at app start. */
+export function getActiveHouseholdIdSync(): string {
+  return activeHouseholdIdCache ?? DEFAULT_HOUSEHOLD_ID;
+}
+export function peekActiveHouseholdId(): string | null {
+  return activeHouseholdIdCache;
+}
+/**
+ * Resolves the active household: stored choice -> legacy hh_maple -> oldest household.
+ * Returns null when no household exists yet (first run: onboarding creates one;
+ * demo data is NOT seeded implicitly).
+ */
+export async function initActiveHousehold(): Promise<string | null> {
+  const metaId = await getMeta<string>(ACTIVE_HOUSEHOLD_KEY);
+  if (metaId && (await db.households.get(metaId))) {
+    activeHouseholdIdCache = metaId;
+    return metaId;
+  }
+  if (await db.households.get(DEFAULT_HOUSEHOLD_ID)) {
+    activeHouseholdIdCache = DEFAULT_HOUSEHOLD_ID;
+    await setMeta(ACTIVE_HOUSEHOLD_KEY, DEFAULT_HOUSEHOLD_ID);
+    return DEFAULT_HOUSEHOLD_ID;
+  }
+  const all = await db.households.toArray();
+  if (all.length) {
+    all.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    activeHouseholdIdCache = all[0].id;
+    await setMeta(ACTIVE_HOUSEHOLD_KEY, all[0].id);
+    return all[0].id;
+  }
+  activeHouseholdIdCache = null;
+  return null;
+}
+export async function setActiveHouseholdId(id: string) {
+  activeHouseholdIdCache = id;
+  await setMeta(ACTIVE_HOUSEHOLD_KEY, id);
+}
+/** Test-only cache reset (production code uses initActiveHousehold). */
+export function _resetActiveHouseholdCacheForTests() {
+  activeHouseholdIdCache = null;
+}
+
+/** The explicitly-created sample household. Never used as a real user's household. */
+export const DEMO_HOUSEHOLD_ID = "hh_maple";
+/** Legacy alias: pre-multi-household installs stored everything under hh_maple. */
+export const DEFAULT_HOUSEHOLD_ID = DEMO_HOUSEHOLD_ID;
+export const ACTIVE_HOUSEHOLD_KEY = "active_household_id";
 export const DEFAULT_DEVICE_ID_KEY = "device_id";
 export const PREFS_KEY = "user_preferences";
 export const SESSION_KEY = "local_session";

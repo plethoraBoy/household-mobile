@@ -1,14 +1,34 @@
 ﻿"use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { db, DEFAULT_HOUSEHOLD_ID, getMeta, setMeta } from "@/lib/db";
-import { savePreferences, createBill, createChore, createShoppingItem, updateHousehold } from "@/lib/services";
+import { db, DEMO_HOUSEHOLD_ID, getMeta, setMeta, setActiveHouseholdId } from "@/lib/db";
+import { savePreferences, createBill, createChore, createShoppingItem, updateHousehold, createHouseholdRecord, addMember, createTransaction } from "@/lib/services";
+import { seedDemoData } from "@/lib/seed";
+import { monthKey, parseMoneyToMinor, todayKeyInTimezone } from "@household/shared";
 import { cn } from "@/lib/utils";
 import { ChevronLeft, Plus, Check, ShieldCheck } from "lucide-react";
 import { ModuleSelector } from "@/lib/modules";
 import { useAppStore, type ModuleId } from "@/store/useAppStore";
 import { getPreferences } from "@/lib/services";
 import { Input } from "@heroui/react";
+
+const FALLBACK_TIMEZONES = ["Asia/Kolkata", "UTC", "Asia/Dubai", "Asia/Singapore", "Europe/London", "Europe/Berlin", "America/New_York", "America/Los_Angeles", "Australia/Sydney"];
+function supportedTimezones(): string[] {
+  try {
+    const list = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone");
+    return list?.length ? list : FALLBACK_TIMEZONES;
+  } catch { return FALLBACK_TIMEZONES; }
+}
+function nextWeekdayKey(dayName: string, timeZone: string): string {
+  const target = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(dayName.slice(0, 3));
+  const today = todayKeyInTimezone(timeZone);
+  const d = new Date(today + "T00:00:00");
+  if (target < 0) return today;
+  let add = (target - d.getDay() + 7) % 7;
+  if (add === 0) add = 0; // today itself is fine
+  d.setDate(d.getDate() + add);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
 type Step = 1 | 2 | 3 | 4 | 5 | 6;
 
@@ -56,8 +76,14 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
   const [shopping, setShopping] = useState<string[]>(["Milk", "Eggs"]);
   const [customShopping, setCustomShopping] = useState("");
   const [customNav, setCustomNav] = useState<ModuleId>("money");
+  const [timezone, setTimezone] = useState(() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata"; } catch { return "Asia/Kolkata"; } });
+  const [membersInput, setMembersInput] = useState("");
+  const [notify, setNotify] = useState(true);
+  const [demoBusy, setDemoBusy] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const setPrefs = useAppStore((s) => s.setPrefs);
+  const setHouseholdId = useAppStore((s) => s.setHouseholdId);
+  const storeHouseholdId = useAppStore((s) => s.householdId);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
 
@@ -78,6 +104,9 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
         if (draft.choreDays) setChoreDays(draft.choreDays);
         if (draft.shopping) setShopping(draft.shopping);
         if (draft.customNav) setCustomNav(draft.customNav);
+        if (draft.timezone) setTimezone(draft.timezone);
+        if (draft.membersInput !== undefined) setMembersInput(draft.membersInput);
+        if (draft.notify !== undefined) setNotify(Boolean(draft.notify));
       }
       setHydrated(true);
     })();
@@ -85,8 +114,8 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
 
   useEffect(() => {
     if (!hydrated) return;
-    setMeta("onboarding_draft", { name, color, houseName, currency, units, income, rent, dueDay, chores, choreDays, shopping, customNav }).catch(()=>{});
-  }, [hydrated,name,color,houseName,currency,units,income,rent,dueDay,chores,choreDays,shopping,customNav]);
+    setMeta("onboarding_draft", { name, color, houseName, currency, units, income, rent, dueDay, chores, choreDays, shopping, customNav, timezone, membersInput, notify }).catch(()=>{});
+  }, [hydrated,name,color,houseName,currency,units,income,rent,dueDay,chores,choreDays,shopping,customNav,timezone,membersInput,notify]);
 
   function selectNav(id: ModuleId) { setCustomNav(id); setPrefs({ customNav: id }); savePreferences({ customNav: id }).catch(() => {}); }
 
@@ -117,50 +146,98 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
   function next() { setStep(s => Math.min(6, s + 1) as Step); }
   function back() { setStep(s => Math.max(1, s - 1) as Step); }
 
+  async function exploreDemo() {
+    setDemoBusy(true);
+    setSaveError("");
+    try {
+      await seedDemoData();
+      await setActiveHouseholdId(DEMO_HOUSEHOLD_ID);
+      setHouseholdId(DEMO_HOUSEHOLD_ID);
+      await setMeta("onboarding_completed", true);
+      await setMeta("demo_mode", true);
+      onDone();
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "We couldn't open the sample household. Please try again.");
+    } finally { setDemoBusy(false); }
+  }
+
   async function finish() {
     setSaving(true);
     setSaveError("");
     try {
-      // Apply household identity
-      await updateHousehold(DEFAULT_HOUSEHOLD_ID, { name: houseName.trim() || "My house", currency });
-      // Update "you" member
-      const members = await db.members.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray();
-      const you = members.find(m => m.isYou) || members[0];
-      if (you) {
-        await db.members.put({ ...you, name: name.trim() || "You", initials: (name.trim()[0] || "Y").toUpperCase(), color });
+      // Create a real household on first run; update the existing one on
+      // legacy installs / re-runs. Idempotent: every creation below is
+      // guarded by an existing-record check scoped to this household.
+      let householdId = storeHouseholdId;
+      let you = householdId ? (await db.members.where("householdId").equals(householdId).toArray()).find(m => m.isYou) : undefined;
+      if (householdId && (await db.households.get(householdId))) {
+        await updateHousehold(householdId, { name: houseName.trim() || "My house", currency, timezone });
+        if (you) {
+          await db.members.put({ ...you, name: name.trim() || "You", initials: (name.trim()[0] || "Y").toUpperCase(), color });
+        }
+      } else {
+        const created = await createHouseholdRecord({ name: houseName.trim() || "My house", currency, timezone });
+        householdId = created.id;
+        await setActiveHouseholdId(householdId);
+        setHouseholdId(householdId);
+        const owner = await addMember(householdId, { name: name.trim() || "You", color, role: "owner", isYou: true });
+        you = owner;
       }
-      // Save prefs
-      await savePreferences({ customNav: customNav as any, locale: currency === "INR" ? "en-IN" : "en-US" });
+      if (!householdId) throw new Error("We couldn't set up your household. Please try again.");
+      const hid: string = householdId;
+
+      // Extra members (optional, comma-separated; idempotent by name).
+      const memberRows = await db.members.where("householdId").equals(hid).toArray();
+      for (const raw of membersInput.split(",")) {
+        const n = raw.trim();
+        if (!n) continue;
+        if (memberRows.some(m => m.name.toLowerCase() === n.toLowerCase())) continue;
+        await addMember(hid, { name: n, role: "member" });
+      }
+
+      // Save prefs (custom tab, locale, notifications preference)
+      await savePreferences({ customNav: customNav as any, locale: currency === "INR" ? "en-IN" : "en-US", notifications: notify });
+      setPrefs({ customNav: customNav as any, notifications: notify });
       await setMeta("units", units);
 
-      // Money setup
-      const rentMinor = Math.round(parseFloat(rent.replace(/,/g,"") || "0") * 100);
+      const todayKey = todayKeyInTimezone(timezone);
+      // Rent bill (idempotent by name within this household)
+      const rentMinor = parseMoneyToMinor(rent) ?? 0;
       if (rentMinor > 0) {
-        const existingBills = await db.bills.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray();
+        const existingBills = await db.bills.where("householdId").equals(hid).toArray();
         const hasRent = existingBills.some(b => !b.deletedAt && b.name.toLowerCase().includes("rent"));
         if (!hasRent) {
           const dayNum = dueDay === "Last day" ? "28" : dueDay.replace(/\D/g,"") || "1";
-          const dueDate = new Date(); dueDate.setDate(parseInt(dayNum,10));
-          if (dueDate < new Date()) dueDate.setMonth(dueDate.getMonth()+1);
-          const dd = dueDate.toISOString().slice(0,10);
+          const dueDate = new Date(todayKey + "T00:00:00"); dueDate.setDate(parseInt(dayNum,10));
+          if (dueDate.getTime() < new Date(todayKey + "T00:00:00").getTime()) dueDate.setMonth(dueDate.getMonth()+1);
+          const dd = `${dueDate.getFullYear()}-${String(dueDate.getMonth()+1).padStart(2,"0")}-${String(dueDate.getDate()).padStart(2,"0")}`;
           await createBill({ name: "Rent / Mortgage", amountMinor: rentMinor, currency, dueDate: dd, recurrence: "monthly", provider: "Housing" });
         }
       }
-      const incomeMinor = Math.round(parseFloat(income.replace(/,/g,"") || "0") * 100);
+      // Monthly income as a real income transaction (dashboard/monthly totals
+      // read transactions), guarded so retries never double-log the same month.
+      const incomeMinor = parseMoneyToMinor(income) ?? 0;
       if (incomeMinor > 0) {
-        await setMeta("monthly_income_minor", incomeMinor);
+        const txs = await db.transactions.where("householdId").equals(hid).toArray();
+        const month = monthKey(todayKey);
+        const already = txs.some(t => !t.deletedAt && t.type === "income" && t.description === "Monthly income" && monthKey(t.date) === month && t.amountMinor === incomeMinor && t.currency === currency);
+        if (!already) {
+          await createTransaction({ type: "income", amountMinor: incomeMinor, currency, category: "Salary", description: "Monthly income", date: todayKey });
+        }
+        await setMeta(`monthly_income_minor:${hid}`, incomeMinor);
       }
 
-      // Chores
-      const existingChores = await db.chores.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray();
+      // Chores with a concrete first due date (idempotent by title)
+      const existingChores = await db.chores.where("householdId").equals(hid).toArray();
       for (const c of chores) {
         if (existingChores.some(ec => !ec.deletedAt && ec.title.toLowerCase() === c.toLowerCase())) continue;
         const day = choreDays[c] || "Sat";
         const recurrence = day === "Daily" ? "daily" : `weekly:${day.slice(0,3).toLowerCase()}`;
-        await createChore({ title: c, assigneeIds: you ? [you.id] : [], priority: "medium", recurrence, dueDate: null });
+        const dueDate = day === "Daily" ? todayKey : nextWeekdayKey(day, timezone);
+        await createChore({ title: c, assigneeIds: you ? [you.id] : [], priority: "medium", recurrence, dueDate });
       }
-      // Shopping
-      const existingShop = await db.shopping.where("householdId").equals(DEFAULT_HOUSEHOLD_ID).toArray();
+      // Shopping (idempotent by name)
+      const existingShop = await db.shopping.where("householdId").equals(hid).toArray();
       for (const s of shopping) {
         if (existingShop.some(es => !es.deletedAt && es.name.toLowerCase() === s.toLowerCase())) continue;
         await createShoppingItem({ name: s, category: guessCat(s) });
@@ -168,6 +245,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
 
       await setMeta("onboarding_completed", true);
       await setMeta("onboarding_completed_at", new Date().toISOString());
+      await setMeta("demo_mode", false);
       onDone();
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : "We couldn't finish setting up your household. Please try again.");
@@ -231,7 +309,16 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
                   <DarkField label="MONEY"><select className="dark-input" value={currency} onChange={e=>setCurrency(e.target.value)}>{CURRENCIES.map(c=><option key={c.code} value={c.code} style={{color:"#111"}}>{c.label}</option>)}</select></DarkField>
                   <DarkField label="UNITS"><select className="dark-input" value={units} onChange={e=>setUnits(e.target.value)}>{UNITS.map(u=><option key={u.id} value={u.id} style={{color:"#111"}}>{u.label}</option>)}</select></DarkField>
                 </div>
+                <DarkField label="TIMEZONE"><select className="dark-input" value={timezone} onChange={e=>setTimezone(e.target.value)}>{supportedTimezones().map(tz=><option key={tz} value={tz} style={{color:"#111"}}>{tz.replace(/_/g, " ")}</option>)}</select></DarkField>
+                <DarkField label="OTHER MEMBERS (OPTIONAL)"><Input variant="secondary" className="dark-input" value={membersInput} onChange={e=>setMembersInput(e.target.value)} placeholder="e.g. Maria, Sam" /></DarkField>
                 <p className="text-sm text-white/40">You can change these later in Profile.</p>
+                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                  <div className="flex-1">
+                    <p className="font-medium text-white/85">Just looking around?</p>
+                    <p className="text-sm text-white/50">Open a sample household with example data. It stays completely separate from your own household.</p>
+                  </div>
+                  <button type="button" onClick={exploreDemo} disabled={demoBusy} className="pill-option flex-none disabled:opacity-60">{demoBusy ? "Opening…" : "Explore sample household"}</button>
+                </div>
               </div>
             </div>
           )}
@@ -354,6 +441,11 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
                 <SummaryCard label="RENT" value={rent ? `${symbol}${Number(rent.replace(/,/g,"")||0).toLocaleString("en-IN")} · due ${dueDay}` : "Not added yet"} sub={rent ? "Added to Bills" : "Add it in Money"} onClick={()=>setStep(2)} />
                 <SummaryCard label="CHORES" value={chores.length > 0 ? `${chores.length} chores` : "Not added yet"} sub={chores.length > 0 ? chores.slice(0,3).join(", ") + (chores.length>3?"…":"") : "Add who does what"} onClick={()=>setStep(3)} />
                 <SummaryCard label="SHOPPING LIST" value={shopping.length > 0 ? `${shopping.length} items` : "Not added yet"} sub={shopping.length > 0 ? shopping.slice(0,3).join(", ") + (shopping.length>3?"…":"") : "Add what you need"} onClick={()=>setStep(4)} />
+                <button type="button" role="switch" aria-checked={notify} onClick={()=>setNotify(v=>!v)} className="w-full text-left rounded-3xl border border-white/10 bg-white/[0.04] p-5 hover:bg-white/[0.07] transition-colors">
+                  <span className="block text-xs font-bold tracking-[0.18em] text-white/45">REMINDERS</span>
+                  <span className="mt-2 block text-xl font-medium text-white">{notify ? "On" : "Off"}</span>
+                  <span className="mt-1 block text-sm text-white/50">Bills, chores, expiry and low-stock reminders inside the app.{notify ? "" : " You can turn these on later in Settings."}</span>
+                </button>
               </div>
               <div className="flex justify-end pr-4"><ChalkCloudSun /></div>
             </div>
