@@ -66,7 +66,7 @@ test("dashboard shows KPI cards and search", async ({ page }) => {
   await finishOnboarding(page);
   await expect(page.getByText("Bills due soon")).toBeVisible();
   await expect(page.getByText("Pantry watch")).toBeVisible();
-  await expect(page.getByText("Savings goals")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Savings goals" })).toBeVisible();
   await page.getByPlaceholder(/Search/i).first().fill("Rice");
   await expect(page.locator("body")).toContainText(/Rice|No results/i);
 });
