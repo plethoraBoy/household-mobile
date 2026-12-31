@@ -361,9 +361,10 @@ app.post("/api/push/send", generalRateLimit, async (req, res) => {
     try {
       await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload);
       sent++;
-    } catch (err: any) {
+    } catch (err) {
       failed.push(sub.endpoint);
-      if (err?.statusCode === 404 || err?.statusCode === 410) await store.deletePushSubscription(sub.endpoint);
+      const status = (err as { statusCode?: number })?.statusCode;
+      if (status === 404 || status === 410) await store.deletePushSubscription(sub.endpoint);
     }
   }
   const remaining = await store.listPushSubscriptions();
@@ -376,7 +377,6 @@ app.use((req, res) => {
   res.status(404).json({ ok: false, error: "Not found." });
 });
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
   console.error(JSON.stringify({
     level: "error",

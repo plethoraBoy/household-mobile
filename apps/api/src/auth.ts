@@ -8,6 +8,7 @@ const VERIFIER_COOKIE = "hos_oauth_verifier";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace -- Express Request augmentation requires the global Express namespace
   namespace Express {
     interface Request {
       user?: UserRecord;
