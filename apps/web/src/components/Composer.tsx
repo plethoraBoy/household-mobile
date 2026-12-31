@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useAppStore } from "@/store/useAppStore";
-import { createEvent, createChore, createShoppingItem, createTransaction, createBill, createNote } from "@/lib/services";
+import { createEvent, createChore, createShoppingItem, createTransaction, createBill, createNote, createMealPlanEntry } from "@/lib/services";
+import { apiBase } from "@/lib/api";
 import { db, getActiveHouseholdIdSync } from "@/lib/db";
 import { Paperclip, Camera, Mic, Send, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,7 @@ export function Composer() {
   ]);
   const listRef = useRef<HTMLDivElement>(null);
   const mobileListRef = useRef<HTMLDivElement>(null);
+  const pendingRef = useRef<PendingAction | null>(null);
 
   useEffect(() => { if (composerDraft) { setInput(composerDraft); setComposerDraft(""); setOpen(true); } }, [composerDraft, setComposerDraft]);
   useEffect(() => { const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches; for (const r of [listRef, mobileListRef]) r.current?.scrollTo({ top: r.current.scrollHeight, behavior: smooth ? "smooth" : "auto" }); }, [messages, open]);
@@ -36,7 +38,22 @@ export function Composer() {
     setMessages(m => [...m, { role: "user", text: value }]);
     setBusy(true);
     try {
-      const reply = await runLocalIntent(value);
+      const lowered = value.toLowerCase().trim();
+      if (pendingRef.current && /^(confirm|yes|save it)\.?$/.test(lowered)) {
+        const pending = pendingRef.current;
+        pendingRef.current = null;
+        const reply = await pending.run();
+        setMessages(m => [...m, { role: "assistant", text: reply }]);
+        return;
+      }
+      if (pendingRef.current && /^(cancel|no|stop)\.?$/.test(lowered)) {
+        const label = pendingRef.current.label;
+        pendingRef.current = null;
+        setMessages(m => [...m, { role: "assistant", text: `Cancelled — nothing was saved (${label}).` }]);
+        return;
+      }
+      pendingRef.current = null;
+      const reply = await runAssistantCommand(value, pendingRef);
       setMessages(m => [...m, { role: "assistant", text: reply }]);
     } catch (err: any) {
       setMessages(m => [...m, { role: "assistant", text: `I couldn’t do that: ${err?.message || "unknown error"}.` }]);
@@ -143,10 +160,14 @@ async function handleAttach(mode: "file" | "camera", notify: (msg: string) => vo
         const rawText = await runOcr(file);
         const parsed = parseReceiptText(rawText);
         const household = await db.households.get(getActiveHouseholdIdSync());
-        const currency = household?.currency || "INR";
+        const currency = parsed.currency || household?.currency || "INR";
         const facts: string[] = [];
+        if (parsed.merchant) facts.push(`Merchant: ${parsed.merchant}`);
         if (parsed.totalMinor != null) facts.push(`Detected total: ${formatMoneyMinor(parsed.totalMinor, currency)}`);
+        if (parsed.taxMinor != null) facts.push(`Detected tax: ${formatMoneyMinor(parsed.taxMinor, currency)}`);
         if (parsed.date) facts.push(`Detected date: ${parsed.date}`);
+        if (parsed.lineItems.length) facts.push(`Line items: ${parsed.lineItems.slice(0, 8).map(i => `${i.name} ${formatMoneyMinor(i.amountMinor, currency)}`).join("; ")}`);
+        facts.push("Review these details before logging anything in Money — OCR can misread amounts.");
         const body = [
           facts.length ? facts.join("\n") : "",
           parsed.text ? `--- Extracted text ---\n${parsed.text.slice(0, 4000)}` : "(No text could be extracted from this image.)",
@@ -182,7 +203,108 @@ function startVoice(onText: (text: string) => void, onError: (msg: string) => vo
   rec.start();
 }
 
-async function runLocalIntent(text: string): Promise<string> {
+type PendingAction = { label: string; run: () => Promise<string> };
+type AiAction = { tool: string; args: Record<string, unknown> };
+
+/**
+ * Assistant entry point: when an API with a configured AI provider is
+ * connected, structured actions come from the server (validated there and
+ * again by the service-layer schemas here). Otherwise the deterministic
+ * local parser runs. Financial actions (transactions/bills) are NEVER
+ * executed silently — they are held for an explicit "confirm" reply.
+ */
+async function runAssistantCommand(text: string, pendingRef: React.MutableRefObject<PendingAction | null>): Promise<string> {
+  const base = apiBase();
+  if (base) {
+    try {
+      const res = await fetch(`${base}/api/ai/command`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ text, householdId: getActiveHouseholdIdSync() }),
+      });
+      const body = await res.json().catch(() => null) as { ok?: boolean; actions?: AiAction[] } | null;
+      if (res.ok && body?.ok && Array.isArray(body.actions) && body.actions.length) {
+        return executeAiActions(body.actions, pendingRef);
+      }
+      // 501 (no provider configured) or empty: fall through to the local parser.
+    } catch {
+      // API unreachable: fall through to the local parser.
+    }
+  }
+  return runLocalIntent(text, pendingRef);
+}
+
+async function executeAiActions(actions: AiAction[], pendingRef: React.MutableRefObject<PendingAction | null>): Promise<string> {
+  const lines: string[] = [];
+  const financial: AiAction[] = [];
+  for (const action of actions) {
+    const args = action.args ?? {};
+    try {
+      switch (action.tool) {
+        case "create_event":
+          await createEvent(args);
+          lines.push(`Created event “${String(args.title ?? "event")}”.`);
+          break;
+        case "create_chore":
+          await createChore(args);
+          lines.push(`Created chore “${String(args.title ?? "chore")}”.`);
+          break;
+        case "add_shopping_item":
+          await createShoppingItem({ name: String(args.name ?? "item"), quantity: args.quantity as string | undefined, unit: args.unit as string | undefined, category: (args.category as string) || "General" });
+          lines.push(`Added “${String(args.name ?? "item")}” to your shopping list.`);
+          break;
+        case "add_note":
+          await createNote(args);
+          lines.push(`Saved note “${String(args.title ?? "note")}”.`);
+          break;
+        case "meal_plan":
+          await createMealPlanEntry(args);
+          lines.push(`Planned ${String(args.slot ?? "meal")} on ${String(args.date ?? "")}: ${String(args.title ?? "")}.`);
+          break;
+        case "search":
+          lines.push(`Use Search (top bar) for “${String(args.query ?? "")}” — it searches events, chores, bills, shopping, notes and more across your household.`);
+          break;
+        case "summary": {
+          const bills = (await db.bills.where("householdId").equals(getActiveHouseholdIdSync()).toArray()).filter(b => !b.deletedAt && b.status !== "paid");
+          const chores = (await db.chores.where("householdId").equals(getActiveHouseholdIdSync()).toArray()).filter(c => !c.deletedAt && c.status !== "done");
+          lines.push(`Summary: ${bills.length} unpaid bill(s), ${chores.length} open chore(s). Open Today for the full picture.`);
+          break;
+        }
+        case "create_transaction":
+        case "create_bill":
+          financial.push(action);
+          break;
+        default:
+          lines.push(`I don’t know how to “${action.tool}” yet — nothing was saved for that part.`);
+      }
+    } catch (err: any) {
+      lines.push(`Couldn’t complete ${action.tool}: ${err?.message || "invalid details"}. Nothing was saved for that part.`);
+    }
+  }
+  if (financial.length) {
+    pendingRef.current = {
+      label: financial.map(a => a.tool === "create_transaction" ? `a ${String(a.args.type ?? "transaction")}` : `bill “${String(a.args.name ?? "")}”`).join(", "),
+      run: async () => {
+        const done: string[] = [];
+        for (const a of financial) {
+          if (a.tool === "create_transaction") {
+            const tx = await createTransaction(a.args);
+            done.push(`Logged ${tx.type} of ${tx.amountMinor / 100} ${tx.currency} (${tx.description}).`);
+          } else {
+            const bill = await createBill(a.args);
+            done.push(`Added bill “${bill.name}” due ${bill.dueDate}.`);
+          }
+        }
+        return done.join("\n");
+      },
+    };
+    lines.push(`Before I save financial entries (${pendingRef.current.label}) — reply “confirm” to save, or “cancel” to skip.`);
+  }
+  return lines.length ? lines.join("\n") : "I understood that, but there was nothing to save.";
+}
+
+async function runLocalIntent(text: string, pendingRef?: React.MutableRefObject<PendingAction | null>): Promise<string> {
   const t = text.trim();
   const lower = t.toLowerCase();
   const household = await db.households.get(getActiveHouseholdIdSync());
@@ -201,7 +323,12 @@ async function runLocalIntent(text: string): Promise<string> {
   if (expenseMatch) {
     const amountMinor = Math.round(parseFloat(expenseMatch[1]) * 100);
     const desc = expenseMatch[2].trim();
-    await createTransaction({ type: "expense", amountMinor, currency, category: guessExpenseCategory(desc), description: desc, date: new Date().toISOString().slice(0,10) });
+    const payload = { type: "expense" as const, amountMinor, currency, category: guessExpenseCategory(desc), description: desc, date: new Date().toISOString().slice(0,10) };
+    if (pendingRef) {
+      pendingRef.current = { label: `expense ${formatMoneyMinor(amountMinor, currency, "en-IN")} for “${desc}”`, run: async () => { await createTransaction(payload); return `Logged expense: ${formatMoneyMinor(amountMinor, currency, "en-IN")} for “${desc}”.`; } };
+      return `Before I save that — log an expense of ${formatMoneyMinor(amountMinor, currency, "en-IN")} for “${desc}”? Reply “confirm” to save it, or “cancel”.`;
+    }
+    await createTransaction(payload);
     return `Logged expense: ${formatMoneyMinor(amountMinor, currency, "en-IN")} for “${desc}”.`;
   }
 
@@ -210,7 +337,12 @@ async function runLocalIntent(text: string): Promise<string> {
   if (incomeMatch && lower.includes("income") || lower.match(/received\s+(?:₹|rs)/i)) {
     const amountMinor = Math.round(parseFloat(incomeMatch![1]) * 100);
     const desc = incomeMatch![2].trim();
-    await createTransaction({ type: "income", amountMinor, currency, category: "Income", description: desc, date: new Date().toISOString().slice(0,10) });
+    const payload = { type: "income" as const, amountMinor, currency, category: "Income", description: desc, date: new Date().toISOString().slice(0,10) };
+    if (pendingRef) {
+      pendingRef.current = { label: `income ${formatMoneyMinor(amountMinor, currency, "en-IN")} (${desc})`, run: async () => { await createTransaction(payload); return `Logged income: ${formatMoneyMinor(amountMinor, currency, "en-IN")} (${desc}).`; } };
+      return `Before I save that — log income of ${formatMoneyMinor(amountMinor, currency, "en-IN")} (${desc})? Reply “confirm” to save it, or “cancel”.`;
+    }
+    await createTransaction(payload);
     return `Logged income: ${formatMoneyMinor(amountMinor, currency, "en-IN")} (${desc}).`;
   }
 
@@ -220,6 +352,10 @@ async function runLocalIntent(text: string): Promise<string> {
     const name = billMatch[1].trim();
     const amountMinor = Math.round(parseFloat(billMatch[2]) * 100);
     const dueDate = parseLooseDate(billMatch[3] || "next week");
+    if (pendingRef) {
+      pendingRef.current = { label: `bill “${name}”`, run: async () => { await createBill({ name, amountMinor, currency, dueDate, provider: "" }); return `Added bill “${name}” for ${formatMoneyMinor(amountMinor, currency, "en-IN")}, due ${dueDate}.`; } };
+      return `Before I save that — add a bill “${name}” for ${formatMoneyMinor(amountMinor, currency, "en-IN")}, due ${dueDate}? Reply “confirm” to save it, or “cancel”.`;
+    }
     await createBill({ name, amountMinor, currency, dueDate, provider: "" });
     return `Added bill “${name}” for ${formatMoneyMinor(amountMinor, currency, "en-IN")}, due ${dueDate}.`;
   }

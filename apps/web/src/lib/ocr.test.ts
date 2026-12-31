@@ -39,4 +39,22 @@ describe("parseReceiptText", () => {
   it("ignores impossible months", () => {
     expect(parseReceiptText("TOTAL 10\n99/13/2026").date).toBeNull();
   });
+  it("extracts merchant, currency, tax and line items", () => {
+    const r = parseReceiptText("FreshMart Groceries\nMilk 2L 120.00\nBread 45.50\nGST 8.30\nGrand Total ₹173.80\n01/12/2026");
+    expect(r.merchant).toBe("FreshMart Groceries");
+    expect(r.currency).toBe("INR");
+    expect(r.taxMinor).toBe(830);
+    expect(r.totalMinor).toBe(17380);
+    expect(r.date).toBe("2026-12-01");
+    expect(r.lineItems).toEqual([
+      { name: "Milk 2L", amountMinor: 12000 },
+      { name: "Bread", amountMinor: 4550 },
+    ]);
+  });
+  it("detects USD symbol and excludes total/tax lines from items", () => {
+    const r = parseReceiptText("Diner\nBurger $12.00\nTax $1.20\nTotal $13.20");
+    expect(r.currency).toBe("USD");
+    expect(r.lineItems).toEqual([{ name: "Burger", amountMinor: 1200 }]);
+    expect(r.merchant).toBe("Diner");
+  });
 });
