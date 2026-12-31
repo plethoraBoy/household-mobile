@@ -306,3 +306,126 @@ select.input { appearance: auto; }
     transition-duration: 0.01ms;
   }
 }
+
+
+/* Responsive layout hardening: keep nested content inside the viewport. */
+:where(main, section, article, aside, header, footer, form, fieldset) {
+  min-width: 0;
+}
+:where(.card, [class*="rounded-2xl"], [class*="rounded-3xl"]) {
+  min-width: 0;
+}
+:where(img, video, canvas, svg) {
+  max-width: 100%;
+}
+:where(pre, code) {
+  overflow-wrap: anywhere;
+}
+:where(table) {
+  max-width: 100%;
+}
+:where(input, select, textarea) {
+  min-width: 0;
+}
+:where(button, a, input, select, textarea) {
+  touch-action: manipulation;
+}
+:where(button, [role="button"], a) {
+  -webkit-tap-highlight-color: transparent;
+}
+:where(button):focus-visible, :where(a):focus-visible,
+:where(input, select, textarea):focus-visible {
+  outline-offset: 3px;
+}
+
+/* Avoid common grid/flex overflow from long household names and values. */
+:where([class*="grid"]) > *,
+:where([class*="flex"]) > * {
+  min-width: 0;
+}
+:where(h1, h2, h3, p, span, label) {
+  overflow-wrap: break-word;
+}
+
+/* Small phones: tighter page gutters, full-width forms and readable controls. */
+@media (max-width: 480px) {
+  body { font-size: 14px; }
+  .app-outlet { margin-top: 1rem; }
+  .card { border-radius: 15px; }
+  .input, .textarea, input, select, textarea {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .btn { min-height: 44px; }
+  :where(.card) :where(.grid) { min-width: 0; }
+  :where(.card) { padding-inline: clamp(0.85rem, 4vw, 1.1rem); }
+}
+
+/* Tablets and narrow desktop windows: prevent dense dashboard columns. */
+@media (min-width: 481px) and (max-width: 900px) {
+  :where([class*="grid-cols-4"], [class*="grid-cols-5"], [class*="grid-cols-6"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Respect dynamic mobile browser chrome and device cut-outs. */
+@supports (height: 100svh) {
+  body { min-height: 100svh; }
+}
+
+
+/* Cross-screen responsive refinements */
+html, body { max-width: 100%; }
+body { overflow-x: hidden; }
+.app-outlet { min-width: 0; width: 100%; }
+.app-outlet > * { min-width: 0; }
+.card { overflow-wrap: anywhere; }
+.card :where(input, select, textarea) { min-width: 0; max-width: 100%; }
+.card :where(button) { max-width: 100%; }
+:where(.app-outlet) :where(.flex, .grid) { min-width: 0; }
+@media (max-width: 640px) {
+  .app-outlet { margin-top: 1rem; }
+  .app-outlet .card { padding-top: clamp(0.85rem, 3.5vw, 1.25rem); padding-bottom: clamp(0.85rem, 3.5vw, 1.25rem); }
+  .app-outlet :where(h1) { font-size: clamp(1.8rem, 8vw, 2.5rem); line-height: 1.08; }
+  .app-outlet :where(h2) { overflow-wrap: anywhere; }
+  .app-outlet :where(.grid) { gap: clamp(0.55rem, 2.5vw, 0.9rem); }
+  .app-outlet :where(table) { display: block; overflow-x: auto; }
+  .app-outlet :where(.btn) { max-width: 100%; }
+}
+@media (max-width: 380px) {
+  .app-outlet { margin-top: 0.75rem; }
+  .app-outlet .card { border-radius: 14px; }
+  .app-outlet :where(.grid.grid-cols-2) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 641px) and (max-width: 900px) { .app-outlet { max-width: 100%; } }
+@supports (height: 100dvh) { .modal-viewport { max-height: 90dvh; } }
+
+
+/* Keyboard and switch-access users can bypass persistent application chrome. */
+.skip-link {
+  position: fixed;
+  z-index: 100;
+  top: max(0.75rem, var(--safe-top));
+  left: 0.75rem;
+  transform: translateY(calc(-100% - 1rem));
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.7rem 1rem;
+  background: var(--surface-elevated);
+  color: var(--ink);
+  box-shadow: var(--shadow-float);
+  font-weight: 700;
+}
+.skip-link:focus { transform: translateY(0); }
+#main-content { scroll-margin-top: 1.5rem; }
+#main-content:focus { outline: none; }
+
+@media (max-width: 360px) {
+  .app-outlet { margin-top: 0.65rem; }
+  .app-outlet :where(.btn) { padding-inline: 0.75rem; }
+  .app-outlet :where(.card) { border-radius: 13px; }
+}
+
+@media (hover: none) {
+  .btn:hover { transform: none; }
+}

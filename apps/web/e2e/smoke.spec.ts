@@ -69,6 +69,13 @@ test("onboarding step 5 offers every free module and persists the pick", async (
   }
 });
 
+test("desktop navigation does not duplicate the Calendar custom tab", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await finishOnboarding(page, "Calendar");
+  const nav = page.getByRole("navigation", { name: "Primary" });
+  await expect(nav.getByRole("button", { name: /Calendar/ })).toHaveCount(1);
+});
+
 test("keeps the application within a narrow mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/");
@@ -138,9 +145,27 @@ test.describe("mobile assistant composer", () => {
   });
 });
 
-test("no horizontal overflow at 320px after onboarding", async ({ page }) => {
+test("no horizontal overflow across common mobile, tablet and desktop widths after onboarding", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await finishOnboarding(page);
-  const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-  expect(horizontalOverflow).toBe(false);
+  for (const width of [320, 360, 375, 390, 430, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(100);
+    const dimensions = await page.evaluate(() => ({
+      viewport: window.innerWidth,
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
+    }));
+    expect(dimensions.document, `document overflow at ${width}px: ${JSON.stringify(dimensions)}`).toBeLessThanOrEqual(width);
+    expect(dimensions.body, `body overflow at ${width}px: ${JSON.stringify(dimensions)}`).toBeLessThanOrEqual(width);
+  }
+});
+
+test("provides a keyboard skip link to the main application content", async ({ page }) => {
+  await page.goto("/");
+  const skipLink = page.getByRole("link", { name: "Skip to main content" });
+  await expect(skipLink).toHaveAttribute("href", "#main-content");
+  await skipLink.focus();
+  await expect(skipLink).toBeFocused();
+  await expect(page.locator("#main-content")).toHaveAttribute("tabindex", "-1");
 });

@@ -121,7 +121,7 @@ export function CalendarView() {
             <p className="text-xs text-[var(--muted)]">Bills, chores, and small things around the days you’re viewing.</p>
           </div>
         </div>
-        <div className={cn("grid gap-3", days.length > 3 ? "grid-cols-2 min-[560px]:grid-cols-4 lg:grid-cols-7" : "grid-cols-3")}>
+        <div className="overflow-x-auto no-scrollbar h-scroll" role="region" aria-label="Daily tasks by day. Scroll horizontally to see all days."><div className="grid gap-3 min-w-[620px]" style={{gridTemplateColumns:`repeat(${days.length}, minmax(0,1fr))`}}>
           {days.map(day => {
             const dChores = dayChores(day);
             const dBills = dayBills(day);
@@ -140,7 +140,7 @@ export function CalendarView() {
               </div>
             );
           })}
-        </div>
+        </div></div>
       </div>
 
       {/* Calendar grid — deliberate horizontal scroll on narrow screens */}

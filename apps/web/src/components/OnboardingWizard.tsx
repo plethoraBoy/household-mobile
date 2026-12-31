@@ -177,9 +177,9 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <div className="min-h-screen text-[#F5F0EB] relative overflow-hidden" style={{ background: "#0D0C0C" }}>
+    <div className="min-h-[100dvh] text-[#F5F0EB] relative overflow-hidden" style={{ background: "#0D0C0C" }}>
       <div className="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(900px 500px at 70% 20%, rgba(196,120,60,0.18), transparent 60%), radial-gradient(700px 500px at 20% 80%, rgba(196,120,60,0.10), transparent 60%), linear-gradient(180deg, #0D0C0C 0%, #141110 100%)" }} />
-      <div className="relative mx-auto max-w-3xl px-5 py-8 md:py-12 min-h-screen flex flex-col">
+      <div className="relative mx-auto max-w-3xl px-5 py-8 md:py-12 min-h-[100dvh] flex flex-col">
         {/* Top */}
         <div className="flex items-center justify-between mb-8">
           <div className="flex items-center gap-3">

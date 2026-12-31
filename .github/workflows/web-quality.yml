@@ -1,4 +1,4 @@
-name: Web quality
+name: Household CI
 
 on:
   push:
@@ -7,48 +7,45 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: web-quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   web:
+    name: Repository quality gates
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+
       - uses: pnpm/action-setup@v4
         with:
           version: 12.30.1
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
-      - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
-      - name: Commit refreshed lockfile
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          if ! git diff --quiet -- pnpm-lock.yaml; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add pnpm-lock.yaml
-            git commit -m "chore: refresh pnpm lockfile"
-            git push
-          fi
-      - name: Lint
-        run: pnpm --filter @household/web lint
-      - name: Typecheck
-        run: pnpm --filter @household/web typecheck
-      - name: Unit tests
-        run: pnpm --filter @household/web test
-      - name: Install browser for end-to-end tests
+
+      - name: Install dependencies (locked)
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium for Playwright
         run: pnpm --filter @household/web exec playwright install --with-deps chromium
-      - name: End-to-end tests
-        run: pnpm --filter @household/web test:e2e
+
+      - name: Run all repository quality gates
+        run: pnpm ci:verify
+
       - name: Upload Playwright failure context
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-failure-context
-          path: apps/web/test-results/
+          path: |
+            apps/web/test-results/
+            apps/web/playwright-report/
           retention-days: 7
-      - name: Production build
-        run: pnpm --filter @household/web build
+          if-no-files-found: ignore

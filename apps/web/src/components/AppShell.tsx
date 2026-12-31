@@ -135,13 +135,14 @@ export function AppShell() {
     openModal({ type: "customTab" });
   }
 
-  const navItems: { id: ActiveView; label: string; onClick?: () => void; onContextMenu?: (e:any)=>void; onLongPress?: boolean }[] = [
+  const navItems = ([
     { id: "today", label: "Today" },
     { id: "calendar", label: "Calendar" },
     { id: "house", label: "House" },
     { id: "custom", label: customLabel, onClick: onCustomTabActivate, onContextMenu: onCustomContext },
     { id: "more", label: "More" },
-  ];
+  ] as { id: ActiveView; label: string; onClick?: () => void; onContextMenu?: (e: any) => void; onLongPress?: boolean }[])
+    .filter((item) => !(item.id === "calendar" && prefs.customNav === "calendar"));
 
   // Mobile bottom-nav ids, with the custom slot de-duplicated against the
   // built-in Calendar tab when the user picks Calendar as their custom module.
@@ -158,6 +159,7 @@ export function AppShell() {
 
   return (
     <div className="min-h-[100dvh] px-3 sm:px-5 md:px-8 pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] pt-[env(safe-area-inset-top,0px)]">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <div className="mx-auto max-w-[1380px]">
         {/* Top bar */}
         <header className="pt-5 md:pt-7 flex flex-wrap items-center justify-between gap-2 sm:gap-4 min-w-0">
@@ -165,7 +167,7 @@ export function AppShell() {
             <div className="hidden min-[400px]:flex md:hidden items-center gap-2 text-sm font-medium min-w-0"><span className="text-[var(--ink)] truncate">{household?.name || "Maple Street"}</span></div>
             <div className="hidden md:flex items-center gap-2 text-sm muted min-w-0">
               <span className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-full bg-white/70 border border-[var(--line)] shadow-sm">
-                <span className="text-[13px]">??</span>
+                <House size={15} aria-hidden="true" />
               </span>
               <span className="font-medium text-[var(--ink)] truncate">{household?.name || "Maple Street"}</span>
               <span className="text-[var(--muted)] flex-none">/</span>
@@ -237,7 +239,7 @@ export function AppShell() {
         </div>
 
         {/* Main content */}
-        <main className="app-outlet mt-6 md:mt-8">
+        <main id="main-content" tabIndex={-1} className="app-outlet mt-6 md:mt-8">
           {!ready ? (
             <div className="card p-10 text-center text-[var(--muted)]">Loading your household...</div>
           ) : (
@@ -255,7 +257,7 @@ export function AppShell() {
 
       {/* Floating mobile bottom navigation */}
       <nav aria-label="Primary mobile" className="md:hidden fixed inset-x-0 z-40 flex items-center justify-between gap-2 px-3 min-w-0" style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}>
-        <div className="glass rounded-[9999px] px-2 py-1.5 flex items-center gap-1 shadow-float min-w-0 overflow-x-auto no-scrollbar h-scroll">
+        <div className="glass rounded-[9999px] px-2 py-1.5 flex items-center gap-1 shadow-float min-w-0 max-w-[calc(100vw-5.5rem)] overflow-x-auto no-scrollbar h-scroll flex-none">
           {mobileNavIds
             .slice(0, 6)
             .map((id, idx) => {
